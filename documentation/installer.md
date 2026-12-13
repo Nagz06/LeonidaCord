@@ -18,7 +18,8 @@ Setup installs LeonidaCord for the current Windows user. Select **Larp**, **Vodk
 | `<LarpCity>\bin\plugins\LeonidaCordVise.asi` | Optional add-on installed by bundled setup, even on stock LarpCity |
 | `<Vodka>\mods\LeonidaCordVodka.dll` | Native mod that starts the companion when you press Play |
 | `<Vodka>\mods\LeonidaCordVodka.ini` | Setup-managed location of the companion |
-| `<Vodka>\leonidacord.ini` | Discord artwork setting |
+| `<Vodka>\plugins\LeonidaCordVise.asi` | Optional gameplay add-on for VISE, installed by bundled setup |
+| `<Vodka>\leonidacord.ini` | Artwork and gameplay text settings |
 
 Setup uses LarpCity's `user.ps1` hook. The stock launchers, LarpCity's `options.ini`, game archives, saves, and shader cache are outside the installer's managed files.
 
@@ -38,7 +39,7 @@ Run setup again to repair, update, or move the Vodka integration. The mod appear
 
 Uninstall removes the managed block in `user.ps1` and keeps your own script content. It can remove `user.ps1` if setup created it and the managed block is all it contains. It removes the doctor and add-on if their contents still match setup's record, and removes `bin\plugins` if setup created it and it is empty.
 
-For Vodka, uninstall removes the DLL and its companion-path INI when they match setup's record. It removes `mods` if setup created it and it is empty.
+For Vodka, uninstall removes the startup DLL, its companion-path INI, and the optional gameplay add-on when they match setup's record. It removes `mods` and `plugins` if setup created them and they are empty.
 
 ## How setup handles file changes
 

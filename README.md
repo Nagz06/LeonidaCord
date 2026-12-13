@@ -7,7 +7,7 @@ LeonidaCord shows Grand Theft Auto VI on your Discord profile when you play thro
 - Starts in the background and clears its activity when the game closes.
 - Restores the same session timer if you restart Discord while playing.
 - Lets you switch between two images in `leonidacord.ini`.
-- Can show an extra line such as **Driving in Vice City** on LarpCity with the optional VISE add-on.
+- Can show an extra line such as **Driving in Vice City** on LarpCity and Vodka with the optional VISE add-on.
 
 ## Discord preview
 
@@ -30,7 +30,7 @@ LeonidaCord shows Grand Theft Auto VI on your Discord profile when you play thro
 
 | Setup | What it installs |
 | --- | --- |
-| `LeonidaCord-Setup.exe` | Rich Presence for both launchers, with the optional VISE gameplay add-on for LarpCity. |
+| `LeonidaCord-Setup.exe` | Rich Presence for both launchers, with the optional VISE gameplay add-on. |
 | `LeonidaCord-Basic-Setup.exe` | Rich Presence with the game title, artwork, and elapsed time. |
 
 ## Settings

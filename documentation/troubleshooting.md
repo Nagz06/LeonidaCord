@@ -17,9 +17,9 @@ Double-click `bin\leonidacord-doctor.exe` inside the LarpCity folder you selecte
 | No activity shows in Discord | Open the desktop app and check activity sharing. Start the game with `series-x.cmd` or `series-s.cmd` from the folder you selected in setup. The companion log shows whether it attached to the runner and whether Discord acknowledged the activity. |
 | The game opens, but there's no companion log | Confirm the LeonidaCord block is present in the selected folder's `user.ps1`. Close the game and rerun setup for that folder if the block is missing. |
 | The selected image did not apply | Check that you edited the selected LarpCity folder's `leonidacord.ini`. Leave one active `image` line and relaunch LarpCity. Valid keys are `cover` and `cover2`. |
-| `text` is missing from an older INI | Rerun current setup with the same LarpCity folder selected. It appends the missing setting and keeps existing choices. |
-| The add-on is missing from `bin\plugins` | Check the installer filename. `LeonidaCord-Setup.exe` includes the add-on. `LeonidaCord-Basic-Setup.exe` provides the base companion. |
-| Base presence works but the gameplay line is missing | Check for `bin\plugins\LeonidaCordVise.asi`, a working VISE install, and `text = on`. Relaunch and load into gameplay. See [Gameplay text with VISE](VISE.md). |
+| `text` is missing from an older INI | Rerun bundled setup with the same launcher folder selected. It appends the missing setting and keeps existing choices. |
+| The gameplay add-on is missing | Run `LeonidaCord-Setup.exe` to install the add-on. `LeonidaCord-Basic-Setup.exe` provides the base companion. |
+| Base presence works but the gameplay line is missing | Check for `LeonidaCordVise.asi` in LarpCity's `bin\plugins` or Vodka's `plugins`, a working VISE install, and `text = on`. Relaunch and load into gameplay. See [Gameplay text with VISE](VISE.md). |
 | Setup cannot update `user.ps1` or another integration file | Close GTA VI, close any editor holding the file open, and read the first error in the setup log. For a syntax error in a custom hook, correct that script and rerun setup. |
 
 ## Where to find logs

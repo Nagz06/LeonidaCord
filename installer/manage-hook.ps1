@@ -252,6 +252,8 @@ function Get-VodkaChanges([string]$Target) {
     $statePath = Join-Path $AppDirectory 'vodka-install.json'
     $stateBytes = Read-Bytes $statePath
     $previous = @{ Folder = ''; ModHash = ''; ConfigHash = ''; ModsDirectoryCreated = $false }
+    $previousPluginHash = ''
+    $previousPluginDirectoryCreated = $false
     if ($null -ne $stateBytes) {
         $previous = [Text.Encoding]::UTF8.GetString($stateBytes) | ConvertFrom-Json
         if ($previous.Folder -isnot [string] -or -not [IO.Path]::IsPathRooted($previous.Folder) -or
@@ -259,11 +261,15 @@ function Get-VodkaChanges([string]$Target) {
             $previous.ModsDirectoryCreated -isnot [bool]) {
             throw 'The saved Vodka integration settings could not be read safely.'
         }
+        if ($null -ne $previous.PSObject.Properties['PluginHash']) {
+            $previousPluginHash = [string]$previous.PluginHash
+            $previousPluginDirectoryCreated = $previous.PluginDirectoryCreated -eq $true
+        }
     }
 
     $edits = @()
     $newState = $null
-    $oldModsDirectory = ''
+    $oldDirectories = @()
     if ($Target) {
         foreach ($file in 'vodka.exe', 'vodka-launcher.exe') {
             if (-not [IO.File]::Exists((Join-Path $Target $file))) {
@@ -296,11 +302,24 @@ function Get-VodkaChanges([string]$Target) {
             throw 'The Vodka mods folder contains a conflicting LeonidaCordVodka.dll or LeonidaCordVodka.ini. Move the conflicting file before running setup again.'
         }
         $edits += $configEdit, $modEdit
-        $settings = Get-SettingsEdit $Target -Basic
+
+        $pluginHash = if ($sameFolder) { $previousPluginHash } else { '' }
+        $pluginDirectoryCreated = $sameFolder -and $previousPluginDirectoryCreated
+        $pluginPayload = Read-Bytes (Join-Path $PSScriptRoot 'LeonidaCordVise.asi')
+        if ($null -ne $pluginPayload) {
+            $plugin = Get-ModFileEdit (Join-Path $Target 'plugins\LeonidaCordVise.asi') $pluginPayload $pluginHash
+            if ($null -ne $plugin) {
+                $edits += $plugin
+                $pluginHash = $plugin.Hash
+                $pluginDirectoryCreated = $pluginDirectoryCreated -or $plugin.CreateParent
+            }
+        }
+        $settings = Get-SettingsEdit $Target -Basic:($null -eq $pluginPayload)
         if ($null -ne $settings) { $edits += $settings }
         $newState = [Text.Encoding]::UTF8.GetBytes((@{
             Folder = $Target; ModHash = $modEdit.Hash; ConfigHash = $configEdit.Hash
             ModsDirectoryCreated = $modEdit.CreateParent -or ($sameFolder -and $previous.ModsDirectoryCreated)
+            PluginHash = $pluginHash; PluginDirectoryCreated = $pluginDirectoryCreated
         } | ConvertTo-Json -Compress))
     }
 
@@ -312,10 +331,13 @@ function Get-VodkaChanges([string]$Target) {
         }
         $oldConfig = Get-ModFileEdit (Join-Path $previous.Folder 'mods\LeonidaCordVodka.ini') $null $previous.ConfigHash
         if ($null -ne $oldConfig) { $edits += $oldConfig }
-        if ($previous.ModsDirectoryCreated) { $oldModsDirectory = Join-Path $previous.Folder 'mods' }
+        $oldPlugin = Get-ModFileEdit (Join-Path $previous.Folder 'plugins\LeonidaCordVise.asi') $null $previousPluginHash
+        if ($null -ne $oldPlugin) { $edits += $oldPlugin }
+        if ($previous.ModsDirectoryCreated) { $oldDirectories += Join-Path $previous.Folder 'mods' }
+        if ($previousPluginDirectoryCreated) { $oldDirectories += Join-Path $previous.Folder 'plugins' }
     }
     $edits += @{ Path = $statePath; Before = $stateBytes; After = $newState }
-    return @{ Edits = $edits; OldModsDirectory = $oldModsDirectory }
+    return @{ Edits = $edits; OldDirectories = $oldDirectories }
 }
 
 function Get-DoctorEdit([string]$Directory, [byte[]]$Payload, [string]$OwnedHash) {
@@ -576,8 +598,8 @@ try {
     if ($Action -ne 'Check' -and $oldPluginDirectory) {
         Remove-EmptyModDirectory $oldPluginDirectory
     }
-    if ($Action -ne 'Check' -and $null -ne $vodka -and $vodka.OldModsDirectory) {
-        Remove-EmptyModDirectory $vodka.OldModsDirectory
+    if ($Action -ne 'Check' -and $null -ne $vodka) {
+        foreach ($directory in $vodka.OldDirectories) { Remove-EmptyModDirectory $directory }
     }
     exit 0
 } catch {

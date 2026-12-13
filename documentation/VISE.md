@@ -1,14 +1,14 @@
 # Gameplay text with VISE
 
-The optional VISE add-on adds gameplay text to your Discord card, such as **Cycling in Vice City**, **Loading**, or **In a cutscene**. Base Rich Presence works with stock LarpCity.
+The optional VISE add-on adds gameplay text to your Discord card on LarpCity and Vodka, such as **Cycling in Vice City**, **Loading**, or **In a cutscene**.
 
 ## Enable gameplay text
 
-1. Run `LeonidaCord-Setup.exe` and select your LarpCity folder. The bundled installer places `LeonidaCordVise.asi` in `bin\plugins` and adds `text = off` if the setting is missing.
-2. With VISE installed for GTA VI **1.0.2.1**, set `text = on` in `leonidacord.ini` beside `options.ini`. [VISE releases](https://github.com/letilav0/VISE/releases)
-3. Relaunch LarpCity and load into gameplay.
+1. Run `LeonidaCord-Setup.exe` and select your launcher folder. The bundled installer places `LeonidaCordVise.asi` in LarpCity's `bin\plugins` or Vodka's `plugins` folder and adds `text = off` if the setting is missing.
+2. With VISE installed for GTA VI **1.0.2.1**, set `text = on` in `leonidacord.ini` beside LarpCity's `options.ini` or Vodka's `vodka.exe`. [VISE releases](https://github.com/letilav0/VISE/releases)
+3. Relaunch GTA VI as usual and load into gameplay. In Vodka, leave native mods and `LeonidaCordVodka.dll` enabled so the mod can start the companion.
 
-Set `text = off` and relaunch LarpCity to hide the extra line. Stock LarpCity leaves the add-on inactive until VISE is installed. Missing or expired gameplay data leaves the normal title, artwork, and timer. See [Installer and uninstall](https://github.com/itzdaimy/LeonidaCord/blob/main/documentation/installer.md) for plugin cleanup.
+Set `text = off` and relaunch GTA VI to hide the extra line. Missing VISE or expired gameplay data leaves the normal title, artwork, and timer. See [Installer and uninstall](https://github.com/itzdaimy/LeonidaCord/blob/main/documentation/installer.md) for plugin cleanup.
 
 ## How the line is generated
 
@@ -24,9 +24,11 @@ The shared value contains a gameplay state code, a region code, and a timestamp.
 
 Pass the VISE SDK to `build.bat` to compile the add-on. See [Building and testing](https://github.com/itzdaimy/LeonidaCord/blob/main/documentation/building-and-testing.md#build-variants) for the paths and outputs.
 
-The add-on uses the VISE host ABI, script tick capability, and gameplay natives for GTA VI 1.0.2.1. When updating that combination, verify that VISE loads the plugin, movement states still match gameplay, and region boundaries still make sense. The base companion only needs the supported LarpCity launch flow.
+The add-on uses the VISE host ABI, script tick capability, and gameplay natives for GTA VI 1.0.2.1. When updating that combination, verify that VISE loads the plugin, movement states still match gameplay, and region boundaries still make sense.
 
 The add-on previously loaded under VISE 0.4.0 on GTA VI 1.0.2.1 with LarpCity v1.3.1-rc.1 Windows NVIDIA, Series X. Live Discord updates for the expanded labels and loading-screen coverage still need verification.
+
+Vodka 0.7.0 gameplay support targets the Windows VISE layout with `vise_core.dll` beside `vodka.exe` and `.asi` add-ons in `plugins`. The integration was checked with a simulated runner and VISE host. Live gameplay on Vodka is pending.
 
 ## Attribution
 

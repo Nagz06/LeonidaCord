@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Added optional VISE gameplay text for Vodka, including movement, approximate regions, loading, and cutscenes.
+- Bundled setup installs the gameplay add-on in Vodka's `plugins` folder and adds the opt-in setting to `leonidacord.ini`.
+
 ## v1.0.4 (2026-12-13)
 
 - Added basic Discord Rich Presence for Vodka through its native mod loader. The card shows the game title, artwork, and elapsed time without VISE. Optional text such as "walking in X" is planned.

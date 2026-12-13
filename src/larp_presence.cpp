@@ -304,8 +304,7 @@ void followSession(const Runner& runner, const Settings& settings, std::ostream&
     record(log, "Runner session ended. Discord activity released.");
 }
 
-int managePresence(const Runner& runner, const std::filesystem::path& directory,
-                   bool allowGameplayText, std::ostream& log) {
+int managePresence(const Runner& runner, const std::filesystem::path& directory, std::ostream& log) {
     const auto mutexName = L"Local\\LeonidaCord-" + std::to_wstring(applicationId);
     WinHandle instance(CreateMutexW(nullptr, FALSE, mutexName.c_str()));
     const auto mutexError = GetLastError();
@@ -314,8 +313,7 @@ int managePresence(const Runner& runner, const std::filesystem::path& directory,
         return instance ? 0 : 1;
     }
 
-    auto settings = readSettings(directory, log);
-    settings.gameplayText = allowGameplayText && settings.gameplayText;
+    const auto settings = readSettings(directory, log);
     record(log, std::format("Discord image: {}.", settings.artworkKey));
     followSession(runner, settings, log);
     return 0;
@@ -351,7 +349,7 @@ int runLarp(wchar_t** argv, std::ostream& log) {
         return 1;
     }
 
-    return managePresence(*runner, runnerPath.parent_path().parent_path(), true, log);
+    return managePresence(*runner, runnerPath.parent_path().parent_path(), log);
 }
 
 int runVodka(wchar_t** argv, std::ostream& log) {
@@ -380,7 +378,7 @@ int runVodka(wchar_t** argv, std::ostream& log) {
     }
 
     const Runner runner{std::move(process), pid, created};
-    return managePresence(runner, runnerPath.parent_path(), false, log);
+    return managePresence(runner, runnerPath.parent_path(), log);
 }
 
 }  // namespace

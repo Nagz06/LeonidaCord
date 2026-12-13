@@ -12,7 +12,7 @@ text = off
 | Setting | Values | Default |
 | --- | --- | --- |
 | `image` | `cover` or `cover2` | `cover` |
-| `text` (LarpCity with VISE) | `off` or `on` | `off` |
+| `text` (with VISE) | `off` or `on` | `off` |
 
 Use plain text or UTF-8. Keys and values are case-sensitive. Lines or trailing text starting with `;` or `#` are comments. If a key appears twice, the last active line wins. An unsupported image key falls back to `cover`. Only `text = on` enables gameplay text.
 

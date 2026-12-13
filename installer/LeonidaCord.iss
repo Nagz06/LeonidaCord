@@ -7,7 +7,7 @@
 [Setup]
 AppId={{703ECB6E-E526-4AE2-A86F-69609C146E65}
 AppName=LeonidaCord
-AppVersion=1.0.4
+AppVersion=1.0.5
 DefaultDirName={localappdata}\Programs\LeonidaCord
 DefaultGroupName=LeonidaCord
 DisableDirPage=yes
@@ -173,10 +173,10 @@ begin
   if LauncherPage.Values[0] then begin
     ExtractTemporaryFile('larp-user.ps1');
     ExtractTemporaryFile('leonidacord-doctor.exe');
-#ifdef BundleVise
-    ExtractTemporaryFile('LeonidaCordVise.asi');
-#endif
   end;
+#ifdef BundleVise
+  ExtractTemporaryFile('LeonidaCordVise.asi');
+#endif
   if LauncherPage.Values[1] then
     ExtractTemporaryFile('LeonidaCordVodka.dll');
   Result := RunHookTool('Check', ExpandConstant('{tmp}'));

@@ -4,7 +4,7 @@ LeonidaCord follows a LarpCity session and publishes it to Discord. Start with [
 
 ## Report a bug
 
-Open a [GitHub issue](https://github.com/itzdaimy/LeonidaCord/issues/new/choose) and include the following details.
+Run `bin\leonidacord-doctor.exe` in your LarpCity folder and choose **Create report ZIP**. Review the report and attach it to a [GitHub issue](https://github.com/itzdaimy/LeonidaCord/issues/new/choose). Include the following details if they are available.
 
 - LeonidaCord version or commit, plus the setup filename you used
 - Windows version and LarpCity build from the first line of `BUILD.txt`

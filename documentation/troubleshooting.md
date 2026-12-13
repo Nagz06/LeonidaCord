@@ -1,5 +1,15 @@
 # Troubleshooting
 
+## LeonidaCord Doctor
+
+Double-click `bin\leonidacord-doctor.exe` inside the LarpCity folder you selected in setup. Both installers include it. The doctor checks the launchers, startup hook, companion, settings, VISE files when relevant, and the local Discord connection. A recent Discord acknowledgement means Discord accepted the activity. Check your profile and Discord's activity sharing settings to see whether it is visible.
+
+- **Test Discord** publishes a test card for eight seconds and then clears it. Close GTA VI before running the test.
+- **Repair** restores the companion and managed startup block, adds missing default settings, and restores the add-on if your installed setup includes it. It keeps existing INI choices, personal hook code, and unrelated plugins. Close GTA VI first. Use setup to move LeonidaCord to a different LarpCity folder.
+- **Create report ZIP** saves a local ZIP and prints the path and the GitHub issue link. It includes check results and recognized companion events. Review it, describe what happened, and attach it to a [GitHub issue](https://github.com/itzdaimy/LeonidaCord/issues/new/choose).
+
+## Common symptoms
+
 | Symptom | What to check |
 | --- | --- |
 | Setup asks for a different folder | Select the LarpCity folder with `series-x.cmd`, `series-s.cmd`, `bin\launch.ps1`, and `bin\larp.exe`. |

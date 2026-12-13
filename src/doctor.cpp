@@ -1,0 +1,68 @@
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+
+#include "doctor_script.h"
+
+#include <filesystem>
+#include <iostream>
+#include <iterator>
+#include <string>
+
+namespace {
+
+int startupError(const char* message) {
+    std::cerr << message << "\nPress Enter to close.\n";
+    std::string input;
+    std::getline(std::cin, input);
+    return 1;
+}
+
+}  // namespace
+
+int main() {
+    std::wstring executable(32768, L'\0');
+    const auto length = GetModuleFileNameW(nullptr, executable.data(),
+                                           static_cast<DWORD>(executable.size()));
+    if (length == 0 || length >= executable.size()) {
+        return startupError("Could not find the doctor's Larp folder.");
+    }
+    executable.resize(length);
+    const auto larpDirectory = std::filesystem::path(executable).parent_path().parent_path();
+
+    std::wstring systemDirectory(MAX_PATH, L'\0');
+    const auto systemLength = GetSystemDirectoryW(systemDirectory.data(), MAX_PATH);
+    if (systemLength == 0 || systemLength >= systemDirectory.size()) {
+        return startupError("Could not find Windows PowerShell.");
+    }
+    systemDirectory.resize(systemLength);
+    const auto powershell = std::filesystem::path(systemDirectory) /
+        L"WindowsPowerShell\\v1.0\\powershell.exe";
+
+    std::wstring script(std::size(doctorScript), L'\0');
+    if (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, doctorScript, -1, script.data(),
+                           static_cast<int>(script.size())) == 0 ||
+        !SetEnvironmentVariableW(L"LEONIDACORD_DOCTOR_SCRIPT", script.c_str()) ||
+        !SetEnvironmentVariableW(L"LEONIDACORD_DOCTOR_LARP", larpDirectory.c_str())) {
+        return startupError("Could not prepare LeonidaCord Doctor.");
+    }
+
+    std::wstring command = L"\"" + powershell.native() +
+        L"\" -NoLogo -NoProfile -ExecutionPolicy Bypass "
+        L"-Command \"& ([scriptblock]::Create($env:LEONIDACORD_DOCTOR_SCRIPT))\"";
+    STARTUPINFOW startup{};
+    startup.cb = sizeof(startup);
+    PROCESS_INFORMATION process{};
+    if (!CreateProcessW(powershell.c_str(), command.data(), nullptr, nullptr, TRUE, 0,
+                        nullptr, nullptr, &startup, &process)) {
+        return startupError("Could not start Windows PowerShell.");
+    }
+
+    CloseHandle(process.hThread);
+    DWORD status = 1;
+    if (WaitForSingleObject(process.hProcess, INFINITE) == WAIT_OBJECT_0) {
+        GetExitCodeProcess(process.hProcess, &status);
+    }
+    CloseHandle(process.hProcess);
+    return static_cast<int>(status);
+}

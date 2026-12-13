@@ -1,6 +1,6 @@
 # Configuration
 
-LeonidaCord reads `leonidacord.ini` from the selected LarpCity folder beside `options.ini`. Setup creates it when missing. Save edits and relaunch LarpCity to apply them.
+LeonidaCord reads `leonidacord.ini` from the selected launcher folder. It sits beside `options.ini` for LarpCity and beside `vodka.exe` for Vodka. Setup creates it when missing. Save edits and relaunch the game to apply them.
 
 ```ini
 ; LeonidaCord
@@ -12,7 +12,7 @@ text = off
 | Setting | Values | Default |
 | --- | --- | --- |
 | `image` | `cover` or `cover2` | `cover` |
-| `text` | `off` or `on` | `off` |
+| `text` (LarpCity with VISE) | `off` or `on` | `off` |
 
 Use plain text or UTF-8. Keys and values are case-sensitive. Lines or trailing text starting with `;` or `#` are comments. If a key appears twice, the last active line wins. An unsupported image key falls back to `cover`. Only `text = on` enables gameplay text.
 

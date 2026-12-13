@@ -1,0 +1,3 @@
+#pragma once
+
+inline constexpr char doctorScript[] = R"doctor(@LEONIDACORD_DOCTOR_SCRIPT@)doctor";

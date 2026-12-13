@@ -86,8 +86,8 @@ std::string_view trimIniWhitespace(std::string_view text) {
     return text.substr(first, text.find_last_not_of(whitespace) - first + 1);
 }
 
-Settings readSettings(const std::filesystem::path& larpDirectory, std::ostream& log) {
-    std::ifstream config(larpDirectory / "leonidacord.ini");
+Settings readSettings(const std::filesystem::path& runnerDirectory, std::ostream& log) {
+    std::ifstream config(runnerDirectory / "leonidacord.ini");
     Settings settings;
     for (std::string line; std::getline(config, line);) {
         std::string_view entry = line;
@@ -304,7 +304,24 @@ void followSession(const Runner& runner, const Settings& settings, std::ostream&
     record(log, "Runner session ended. Discord activity released.");
 }
 
-int run(wchar_t** argv, std::ostream& log) {
+int managePresence(const Runner& runner, const std::filesystem::path& directory,
+                   bool allowGameplayText, std::ostream& log) {
+    const auto mutexName = L"Local\\LeonidaCord-" + std::to_wstring(applicationId);
+    WinHandle instance(CreateMutexW(nullptr, FALSE, mutexName.c_str()));
+    const auto mutexError = GetLastError();
+    if (!instance || mutexError == ERROR_ALREADY_EXISTS) {
+        record(log, "Presence is already managed or the session guard could not be created.");
+        return instance ? 0 : 1;
+    }
+
+    auto settings = readSettings(directory, log);
+    settings.gameplayText = allowGameplayText && settings.gameplayText;
+    record(log, std::format("Discord image: {}.", settings.artworkKey));
+    followSession(runner, settings, log);
+    return 0;
+}
+
+int runLarp(wchar_t** argv, std::ostream& log) {
     std::uint64_t launcherId = 0;
     std::uint64_t launcherCreated = 0;
     if (!parsePositiveInteger(argv[1], launcherId) || launcherId > std::numeric_limits<DWORD>::max() ||
@@ -334,18 +351,36 @@ int run(wchar_t** argv, std::ostream& log) {
         return 1;
     }
 
-    const auto mutexName = L"Local\\LeonidaCord-" + std::to_wstring(applicationId);
-    WinHandle instance(CreateMutexW(nullptr, FALSE, mutexName.c_str()));
-    const auto mutexError = GetLastError();
-    if (!instance || mutexError == ERROR_ALREADY_EXISTS) {
-        record(log, "Presence is already managed or the session guard could not be created.");
-        return instance ? 0 : 1;
+    return managePresence(*runner, runnerPath.parent_path().parent_path(), true, log);
+}
+
+int runVodka(wchar_t** argv, std::ostream& log) {
+    std::uint64_t id = 0;
+    std::uint64_t created = 0;
+    if (!parsePositiveInteger(argv[2], id) || id > std::numeric_limits<DWORD>::max() ||
+        !parsePositiveInteger(argv[3], created) || created < unixEpochFileTime) {
+        record(log, "Invalid Vodka runner process identity.");
+        return 2;
     }
 
-    const auto settings = readSettings(runnerPath.parent_path().parent_path(), log);
-    record(log, std::format("Discord image: {}.", settings.artworkKey));
-    followSession(*runner, settings, log);
-    return 0;
+    std::error_code pathError;
+    const std::filesystem::path runnerPath(argv[4]);
+    const auto expected = std::filesystem::canonical(runnerPath, pathError);
+    if (pathError || _wcsicmp(runnerPath.filename().c_str(), L"vodka.exe") != 0) {
+        record(log, "Configured Vodka executable is unavailable.");
+        return 2;
+    }
+
+    const auto pid = static_cast<DWORD>(id);
+    WinHandle process(OpenProcess(processAccess, FALSE, pid));
+    if (!process || creationTime(process.get()) != created || !hasExpectedImage(process.get(), expected) ||
+        WaitForSingleObject(process.get(), 0) != WAIT_TIMEOUT) {
+        record(log, "The original Vodka runner process is unavailable.");
+        return 1;
+    }
+
+    const Runner runner{std::move(process), pid, created};
+    return managePresence(runner, runnerPath.parent_path(), false, log);
 }
 
 }  // namespace
@@ -353,14 +388,18 @@ int run(wchar_t** argv, std::ostream& log) {
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     int argc = 0;
     std::unique_ptr<wchar_t*, LocalArguments> argv(CommandLineToArgvW(GetCommandLineW(), &argc));
-    if (!argv || argc != 4) {
+    if (!argv) {
+        return 2;
+    }
+    const bool vodka = argc > 1 && std::wstring_view(argv.get()[1]) == L"--vodka";
+    if (argc != (vodka ? 5 : 4)) {
         return 2;
     }
 
     const auto directory = std::filesystem::path(argv.get()[0]).parent_path();
     std::ofstream log(directory / "LeonidaCord.log", std::ios::app);
     try {
-        return run(argv.get(), log);
+        return vodka ? runVodka(argv.get(), log) : runLarp(argv.get(), log);
     } catch (const std::exception& error) {
         record(log, std::format("Presence stopped: {}", error.what()));
         return 1;

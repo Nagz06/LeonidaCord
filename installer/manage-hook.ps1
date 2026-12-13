@@ -1,10 +1,11 @@
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet('Check', 'Apply', 'Remove')]
+    [ValidateSet('Check', 'Apply', 'Remove', 'Inspect', 'Repair')]
     [string]$Action,
     [Parameter(Mandatory = $true)]
     [string]$AppDirectory,
-    [string]$LarpDirectory
+    [string]$LarpDirectory,
+    [string]$VodkaDirectory
 )
 
 $ErrorActionPreference = 'Stop'
@@ -165,7 +166,7 @@ function Get-HookEdit([string]$Directory, [string]$Block, [bool]$Created) {
     }
 }
 
-function Get-SettingsEdit([string]$Directory) {
+function Get-SettingsEdit([string]$Directory, [switch]$Basic) {
     $path = Join-Path $Directory 'leonidacord.ini'
     $before = Read-Bytes $path
     $gameplay = @(
@@ -179,13 +180,15 @@ function Get-SettingsEdit([string]$Directory) {
             '; LeonidaCord'
             ''
             '; Discord Rich Presence image'
-            '; To switch images, move the leading semicolon to the other image line and relaunch Larp.'
+            '; To switch images, move the leading semicolon to the other image line and relaunch the game.'
             'image = cover'
             '; image = cover2'
             ''
         )
-        $after = [Text.Encoding]::UTF8.GetBytes((($defaults + $gameplay) -join "`r`n"))
+        if (-not $Basic) { $defaults += $gameplay }
+        $after = [Text.Encoding]::UTF8.GetBytes(($defaults -join "`r`n"))
     } else {
+        if ($Basic) { return }
         $source = Read-EditableText $before
         if ($source.Text -cmatch '(?m)(?:^|\r)[ \t]*text[ \t]*=') { return }
         $newline = [regex]::Match($source.Text, '\r\n|\n|\r').Value
@@ -207,29 +210,150 @@ function Get-ContentHash([byte[]]$Bytes) {
     finally { $sha.Dispose() }
 }
 
-function Get-PluginEdit([string]$Directory, [byte[]]$Payload, [string]$OwnedHash) {
+function Get-OwnedFileEdit([string]$Path, [byte[]]$Payload, [string]$OwnedHash) {
     if ($null -eq $Payload -and -not $OwnedHash) { return }
-    $pluginDirectory = Join-Path $Directory 'bin\plugins'
-    $path = Join-Path $pluginDirectory 'LeonidaCordVise.asi'
-    if ([IO.File]::Exists($pluginDirectory) -or
-        ([IO.Directory]::Exists($pluginDirectory) -and
-         ([IO.File]::GetAttributes($pluginDirectory) -band [IO.FileAttributes]::ReparsePoint))) {
-        throw "Expected an ordinary plugin directory at $pluginDirectory."
-    }
-    $before = Read-Bytes $path
+    $before = Read-Bytes $Path
     $afterHash = Get-ContentHash $Payload
     $beforeHash = Get-ContentHash $before
     if ($beforeHash -and $beforeHash -cne $OwnedHash -and $beforeHash -cne $afterHash) {
-        Write-Warning "Kept the existing plugin at $path."
+        Write-Warning "Kept the existing file at $Path."
         return
     }
-    return @{
-        Path = $path; Before = $before; After = $Payload; Hash = $afterHash
-        CreateParent = $null -ne $Payload -and -not [IO.Directory]::Exists($pluginDirectory)
+    return @{ Path = $Path; Before = $before; After = $Payload; Hash = $afterHash }
+}
+
+function Get-ModFileEdit([string]$Path, [byte[]]$Payload, [string]$OwnedHash) {
+    if ($null -eq $Payload -and -not $OwnedHash) { return }
+    $parent = [IO.Path]::GetDirectoryName($Path)
+    try {
+        $attributes = [IO.File]::GetAttributes($parent)
+    } catch [IO.FileNotFoundException], [IO.DirectoryNotFoundException] {
+        $attributes = $null
+    }
+    if ($null -ne $attributes -and
+        ((-not ($attributes -band [IO.FileAttributes]::Directory)) -or
+         ($attributes -band [IO.FileAttributes]::ReparsePoint))) {
+        throw "Expected an ordinary mod directory at $parent."
+    }
+    $edit = Get-OwnedFileEdit $Path $Payload $OwnedHash
+    if ($null -ne $edit) {
+        $edit.CreateParent = $null -ne $Payload -and $null -eq $attributes
+        return $edit
     }
 }
 
-function Remove-EmptyPluginDirectory([string]$Path) {
+function Get-FullFolder([string]$Directory) {
+    $path = [IO.Path]::GetFullPath($Directory)
+    if ($path.Length -gt [IO.Path]::GetPathRoot($path).Length) { $path = $path.TrimEnd('\', '/') }
+    return $path
+}
+
+function Get-VodkaChanges([string]$Target) {
+    $statePath = Join-Path $AppDirectory 'vodka-install.json'
+    $stateBytes = Read-Bytes $statePath
+    $previous = @{ Folder = ''; ModHash = ''; ConfigHash = ''; ModsDirectoryCreated = $false }
+    if ($null -ne $stateBytes) {
+        $previous = [Text.Encoding]::UTF8.GetString($stateBytes) | ConvertFrom-Json
+        if ($previous.Folder -isnot [string] -or -not [IO.Path]::IsPathRooted($previous.Folder) -or
+            $previous.ModHash -isnot [string] -or $previous.ConfigHash -isnot [string] -or
+            $previous.ModsDirectoryCreated -isnot [bool]) {
+            throw 'The saved Vodka integration settings could not be read safely.'
+        }
+    }
+
+    $edits = @()
+    $newState = $null
+    $oldModsDirectory = ''
+    if ($Target) {
+        foreach ($file in 'vodka.exe', 'vodka-launcher.exe') {
+            if (-not [IO.File]::Exists((Join-Path $Target $file))) {
+                throw "The Vodka folder is missing $file. Select the folder with both Vodka executables."
+            }
+        }
+        $payload = Read-Bytes (Join-Path $PSScriptRoot 'LeonidaCordVodka.dll')
+        if ($null -eq $payload) { throw 'Setup is missing the LeonidaCord Vodka mod.' }
+        $companion = Join-Path (Get-FullFolder $AppDirectory) 'LeonidaCord.exe'
+        $encoding = [Text.Encoding]::Unicode
+        $config = [byte[]]($encoding.GetPreamble() + $encoding.GetBytes("[LeonidaCord]`r`nCompanion=$companion`r`n"))
+        $sameFolder = $Target -ieq $previous.Folder
+        $modHash = if ($sameFolder) { $previous.ModHash } else { '' }
+        $configHash = if ($sameFolder) { $previous.ConfigHash } else { '' }
+        $configPath = Join-Path $Target 'mods\LeonidaCordVodka.ini'
+        $modPath = Join-Path $Target 'mods\LeonidaCordVodka.dll'
+        $configEdit = Get-ModFileEdit $configPath $config $configHash
+        $modCopies = @(
+            foreach ($suffix in '', '.disabled', '.off') {
+                $candidate = $modPath + $suffix
+                if ($null -ne (Read-Bytes $candidate)) { $candidate }
+            }
+        )
+        if ($modCopies.Count -gt 1) {
+            throw 'The Vodka mods folder contains multiple copies of the LeonidaCord mod. Keep one copy before running setup again.'
+        }
+        if ($modCopies.Count -eq 1) { $modPath = $modCopies[0] }
+        $modEdit = Get-ModFileEdit $modPath $payload $modHash
+        if ($null -eq $configEdit -or $null -eq $modEdit) {
+            throw 'The Vodka mods folder contains a conflicting LeonidaCordVodka.dll or LeonidaCordVodka.ini. Move the conflicting file before running setup again.'
+        }
+        $edits += $configEdit, $modEdit
+        $settings = Get-SettingsEdit $Target -Basic
+        if ($null -ne $settings) { $edits += $settings }
+        $newState = [Text.Encoding]::UTF8.GetBytes((@{
+            Folder = $Target; ModHash = $modEdit.Hash; ConfigHash = $configEdit.Hash
+            ModsDirectoryCreated = $modEdit.CreateParent -or ($sameFolder -and $previous.ModsDirectoryCreated)
+        } | ConvertTo-Json -Compress))
+    }
+
+    if ($previous.Folder -and $Target -ine $previous.Folder) {
+        $oldModPath = Join-Path $previous.Folder 'mods\LeonidaCordVodka.dll'
+        foreach ($suffix in '', '.disabled', '.off') {
+            $oldMod = Get-ModFileEdit ($oldModPath + $suffix) $null $previous.ModHash
+            if ($null -ne $oldMod) { $edits += $oldMod }
+        }
+        $oldConfig = Get-ModFileEdit (Join-Path $previous.Folder 'mods\LeonidaCordVodka.ini') $null $previous.ConfigHash
+        if ($null -ne $oldConfig) { $edits += $oldConfig }
+        if ($previous.ModsDirectoryCreated) { $oldModsDirectory = Join-Path $previous.Folder 'mods' }
+    }
+    $edits += @{ Path = $statePath; Before = $stateBytes; After = $newState }
+    return @{ Edits = $edits; OldModsDirectory = $oldModsDirectory }
+}
+
+function Get-DoctorEdit([string]$Directory, [byte[]]$Payload, [string]$OwnedHash) {
+    if ($null -eq $Payload -and -not $OwnedHash) { return }
+    $bin = Join-Path $Directory 'bin'
+    if ([IO.Directory]::Exists($bin) -and
+        ([IO.File]::GetAttributes($bin) -band [IO.FileAttributes]::ReparsePoint)) {
+        throw 'Expected an ordinary Larp bin directory for LeonidaCord Doctor.'
+    }
+    Get-OwnedFileEdit (Join-Path $bin 'leonidacord-doctor.exe') $Payload $OwnedHash
+}
+
+function Get-StartupBlock {
+    $encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($AppDirectory))
+    $template = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'larp-user.ps1')).TrimEnd()
+    $template.Replace('__LEONIDACORD_INSTALL_DIRECTORY__', $encoded)
+}
+
+function Get-Inspection {
+    try {
+        Test-LarpFolder $LarpDirectory
+        [pscustomobject]@{ Status = 'PASS'; Name = 'Larp launchers'; Detail = 'Both profiles use the stock user.ps1 hook.' }
+    } catch {
+        [pscustomobject]@{ Status = 'FAIL'; Name = 'Larp launchers'; Detail = 'Check that this folder has both stock launchers, bin\launch.ps1 and bin\larp.exe.' }
+    }
+    try {
+        $hook = Get-HookEdit $LarpDirectory (Get-StartupBlock) $false
+        if (Test-SameBytes $hook.Before $hook.After) {
+            [pscustomobject]@{ Status = 'PASS'; Name = 'Startup hook'; Detail = 'user.ps1 starts the installed companion.' }
+        } else {
+            [pscustomobject]@{ Status = 'FAIL'; Name = 'Startup hook'; Detail = 'The managed block in user.ps1 is missing or outdated. Run Repair.' }
+        }
+    } catch {
+        [pscustomobject]@{ Status = 'FAIL'; Name = 'Startup hook'; Detail = 'The hook or its installed template could not be read safely. Check user.ps1 and rerun setup if needed.' }
+    }
+}
+
+function Remove-EmptyModDirectory([string]$Path) {
     try {
         if (-not ([IO.File]::GetAttributes($Path) -band [IO.FileAttributes]::ReparsePoint)) {
             [IO.Directory]::Delete($Path, $false)
@@ -242,7 +366,7 @@ function Remove-EmptyPluginDirectory([string]$Path) {
 function Invoke-Edits($Edits, [bool]$CheckOnly) {
     $applied = [Collections.Generic.List[object]]::new()
     $staged = [Collections.Generic.List[object]]::new()
-    $createdPluginDirectory = $null
+    $createdModDirectories = [Collections.Generic.List[string]]::new()
     $succeeded = $false
     try {
         foreach ($edit in $Edits) {
@@ -253,7 +377,7 @@ function Invoke-Edits($Edits, [bool]$CheckOnly) {
                     $parent = [IO.Path]::GetDirectoryName($parent)
                 } elseif (-not [IO.Directory]::Exists($parent)) {
                     $null = [IO.Directory]::CreateDirectory($parent)
-                    $createdPluginDirectory = $parent
+                    $createdModDirectories.Add($parent)
                 }
             }
             if ($CheckOnly -and -not [IO.Directory]::Exists($parent)) {
@@ -315,19 +439,34 @@ function Invoke-Edits($Edits, [bool]$CheckOnly) {
                 Remove-Item -LiteralPath $edit.Backup -Force -ErrorAction SilentlyContinue
             }
         }
-        if (-not $succeeded -and $createdPluginDirectory) {
-            Remove-EmptyPluginDirectory $createdPluginDirectory
+        if (-not $succeeded) {
+            foreach ($directory in $createdModDirectories) { Remove-EmptyModDirectory $directory }
         }
     }
 }
 
+if ($Action -eq 'Inspect') {
+    Get-Inspection
+    return
+}
+
+$repairLock = $null
 try {
+    if ($Action -eq 'Repair') {
+        $newLock = $false
+        $repairLock = [Threading.Mutex]::new($false, 'LeonidaCordSetup', [ref]$newLock)
+        if (-not $newLock) { throw 'Close LeonidaCord Setup or the other repair before trying again.' }
+        if (Get-Process -Name 'larp', 'LeonidaCord', 'LeonidaCordPresence' -ErrorAction SilentlyContinue) {
+            throw 'Close the game and wait for LeonidaCord to exit before repairing.'
+        }
+    }
     $statePath = Join-Path $AppDirectory 'larp-install.json'
     $stateBytes = Read-Bytes $statePath
     $previousFolder = ''
     $created = $false
     $previousPluginHash = ''
     $previousPluginDirectoryCreated = $false
+    $previousDoctorHash = ''
     if ($null -ne $stateBytes) {
         $state = [Text.Encoding]::UTF8.GetString($stateBytes) | ConvertFrom-Json
         if ($state.Folder -isnot [string] -or -not [IO.Path]::IsPathRooted($state.Folder) -or
@@ -340,22 +479,34 @@ try {
             $previousPluginHash = [string]$state.PluginHash
             $previousPluginDirectoryCreated = $state.PluginDirectoryCreated -eq $true
         }
+        if ($null -ne $state.PSObject.Properties['DoctorHash']) {
+            $previousDoctorHash = [string]$state.DoctorHash
+        }
     }
 
     $edits = @()
     $newState = $null
     $oldPluginDirectory = ''
     $target = ''
-    if ($Action -ne 'Remove') {
-        Test-LarpFolder $LarpDirectory
-        $target = [IO.Path]::GetFullPath($LarpDirectory)
-        if ($target.Length -gt [IO.Path]::GetPathRoot($target).Length) {
-            $target = $target.TrimEnd('\')
+    $vodkaTarget = ''
+    if ($Action -in 'Check', 'Apply') {
+        if (-not $LarpDirectory -and -not $VodkaDirectory) { throw 'Choose at least one launcher folder.' }
+        if ($VodkaDirectory) {
+            if (-not [IO.Path]::IsPathRooted($VodkaDirectory) -or -not [IO.Directory]::Exists($VodkaDirectory)) {
+                throw 'Select the Vodka folder containing vodka.exe and vodka-launcher.exe.'
+            }
+            $vodkaTarget = Get-FullFolder $VodkaDirectory
         }
-        $encodedDirectory = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($AppDirectory))
-        $template = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'larp-user.ps1')).TrimEnd()
-        $block = $template.Replace('__LEONIDACORD_INSTALL_DIRECTORY__', $encodedDirectory)
+    }
+    if ($Action -eq 'Repair' -or ($Action -ne 'Remove' -and $LarpDirectory)) {
+        Test-LarpFolder $LarpDirectory
+        $target = Get-FullFolder $LarpDirectory
+        if ($target -ieq $vodkaTarget) { throw 'Select separate folders for Larp and Vodka.' }
         $sameFolder = $target -ieq $previousFolder
+        if ($Action -eq 'Repair' -and $previousFolder -and -not $sameFolder) {
+            throw 'LeonidaCord is installed for a different Larp folder. Run setup to change folders.'
+        }
+        $block = Get-StartupBlock
         $newHook = Get-HookEdit $target $block ($sameFolder -and $created)
         $edits += $newHook
         $settings = Get-SettingsEdit $target
@@ -363,13 +514,35 @@ try {
 
         $pluginHash = ''
         $pluginDirectoryCreated = $false
+        $doctorHash = ''
         if ($sameFolder) {
             $pluginHash = $previousPluginHash
             $pluginDirectoryCreated = $previousPluginDirectoryCreated
+            $doctorHash = $previousDoctorHash
         }
-        $payload = Read-Bytes (Join-Path $PSScriptRoot 'LeonidaCordVise.asi')
+        $payloadDirectory = $PSScriptRoot
+        if ($Action -eq 'Repair') {
+            $payloadDirectory = Join-Path $AppDirectory 'repair'
+            $companionPath = Join-Path $AppDirectory 'LeonidaCord.exe'
+            $installed = Read-Bytes $companionPath
+            $backup = Read-Bytes (Join-Path $payloadDirectory 'LeonidaCord.exe')
+            if ($null -ne $backup) {
+                $edits += @{ Path = $companionPath; Before = $installed; After = $backup }
+            } elseif ($null -eq $installed) {
+                throw 'The companion and its repair copy are missing. Run LeonidaCord Setup again.'
+            }
+        }
+        $doctorPayload = Read-Bytes (Join-Path $payloadDirectory 'leonidacord-doctor.exe')
+        if ($null -ne $doctorPayload) {
+            $doctor = Get-DoctorEdit $target $doctorPayload $doctorHash
+            if ($null -ne $doctor) {
+                $edits += $doctor
+                $doctorHash = $doctor.Hash
+            }
+        }
+        $payload = Read-Bytes (Join-Path $payloadDirectory 'LeonidaCordVise.asi')
         if ($null -ne $payload) {
-            $plugin = Get-PluginEdit $target $payload $pluginHash
+            $plugin = Get-ModFileEdit (Join-Path $target 'bin\plugins\LeonidaCordVise.asi') $payload $pluginHash
             if ($null -ne $plugin) {
                 $edits += $plugin
                 $pluginHash = $plugin.Hash
@@ -378,26 +551,38 @@ try {
         }
         $newState = [Text.Encoding]::UTF8.GetBytes((@{
             Folder = $target; Created = $newHook.Created
-            PluginHash = $pluginHash; PluginDirectoryCreated = $pluginDirectoryCreated
+            PluginHash = $pluginHash; PluginDirectoryCreated = $pluginDirectoryCreated; DoctorHash = $doctorHash
         } | ConvertTo-Json -Compress))
     }
 
     if ($previousFolder -and ($Action -eq 'Remove' -or $target -ine $previousFolder)) {
         $oldHook = Get-HookEdit $previousFolder '' $created
         if ($null -ne $oldHook) { $edits += $oldHook }
-        $oldPlugin = Get-PluginEdit $previousFolder $null $previousPluginHash
+        $oldPlugin = Get-ModFileEdit (Join-Path $previousFolder 'bin\plugins\LeonidaCordVise.asi') $null $previousPluginHash
         if ($null -ne $oldPlugin) { $edits += $oldPlugin }
+        $oldDoctor = Get-DoctorEdit $previousFolder $null $previousDoctorHash
+        if ($null -ne $oldDoctor) { $edits += $oldDoctor }
         if ($previousPluginDirectoryCreated) {
             $oldPluginDirectory = Join-Path $previousFolder 'bin\plugins'
         }
     }
     $edits += @{ Path = $statePath; Before = $stateBytes; After = $newState }
+    $vodka = $null
+    if ($Action -ne 'Repair') {
+        $vodka = Get-VodkaChanges $vodkaTarget
+        $edits += $vodka.Edits
+    }
     Invoke-Edits $edits ($Action -eq 'Check')
     if ($Action -ne 'Check' -and $oldPluginDirectory) {
-        Remove-EmptyPluginDirectory $oldPluginDirectory
+        Remove-EmptyModDirectory $oldPluginDirectory
+    }
+    if ($Action -ne 'Check' -and $null -ne $vodka -and $vodka.OldModsDirectory) {
+        Remove-EmptyModDirectory $vodka.OldModsDirectory
     }
     exit 0
 } catch {
     [Console]::Error.WriteLine($_.Exception.Message -replace '\r?\n', ' ')
     exit 1
+} finally {
+    if ($null -ne $repairLock) { $repairLock.Dispose() }
 }

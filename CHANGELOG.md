@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.0.4 (2026-12-13)
+
+- Added basic Discord Rich Presence for Vodka through its native mod loader. The card shows the game title, artwork, and elapsed time without VISE. Optional text such as "walking in X" is planned.
+- Both installers now offer Larp, Vodka, or both. Setup installs the Vodka mod automatically and preserves your artwork setting and mod toggle when you rerun it.
+- Added `leonidacord-doctor.exe` to the Larp installation for setup checks, repair, a short Discord test, and a local ZIP report for GitHub issues.
+- Each tagged GitHub release now shows the notes for its version from this changelog.
+
 ## v1.0.3 (2026-12-12)
 
 - Added **Riding a motorcycle**, **Cycling**, and **Boating** to the optional VISE activity text.

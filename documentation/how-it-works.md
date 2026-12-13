@@ -21,6 +21,8 @@ flowchart TD
 5. While the runner is alive, the companion publishes activity and retries when Discord is unavailable. Reconnects and gameplay text updates reuse the runner's original start timestamp.
 6. When the runner exits, the companion requests an activity clear if it has an open, ready Discord connection, briefly processes replies, and exits.
 
+Vodka loads `LeonidaCordVodka.dll` for game execution through its native mod loader. The DLL starts the companion with the runner's PID, creation time, and executable path. The companion verifies that process and uses the same Discord session lifecycle. Vodka publishes the title, artwork, and elapsed time. [Vodka launch code](https://github.com/skuza-oss/vodka/blob/v0.7.0/apps/larp/src/main.rs#L266-L294)
+
 ## Discord IPC
 
 The companion opens one of Discord's local named pipes, `\\.\pipe\discord-ipc-0` through `discord-ipc-9`. It sends the public Discord application ID in the handshake, waits for `READY`, and publishes with `SET_ACTIVITY`. The activity contains the game name, the runner start timestamp, the artwork key, and a `details` string when gameplay text is available. The [Discord test tool](building-and-testing.md#test-discord-without-the-game) uses the same IPC implementation as the companion.
@@ -33,6 +35,7 @@ Activity responses are matched by nonce. The companion allows up to 10 seconds f
 | --- | --- |
 | [`scripts/larp-user.ps1`](../scripts/larp-user.ps1) | Startup block embedded in the selected runner's `user.ps1` |
 | [`src/larp_presence.cpp`](../src/larp_presence.cpp) | Runner identity, settings, session lifecycle, and optional gameplay text |
+| [`src/vodka_mod.cpp`](../src/vodka_mod.cpp) | Native Vodka mod that starts the companion |
 | [`src/discord_presence.cpp`](../src/discord_presence.cpp) | Discord IPC framing, handshake, publish acknowledgement, and clear |
 | [`src/presence.cpp`](../src/presence.cpp) | Console tool for testing Discord independently |
 | [`src/vise_gameplay.cpp`](../src/vise_gameplay.cpp) | VISE tick callback and read-only gameplay sampling |

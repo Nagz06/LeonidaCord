@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.0.5 (2026-12-13)
 
 - Added optional VISE gameplay text for Vodka, including movement, approximate regions, loading, and cutscenes.
 - Bundled setup installs the gameplay add-on in Vodka's `plugins` folder and adds the opt-in setting to `leonidacord.ini`.

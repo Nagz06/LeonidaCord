@@ -28,24 +28,14 @@ function Check([string]$Status, [string]$Name, [string]$Detail) {
 }
 
 function Get-Settings {
-    $result = @{ Image = 'cover'; Text = 'off'; Issue = '' }
-    $path = Join-Path $LarpDirectory 'leonidacord.ini'
-    if (-not [IO.File]::Exists($path)) {
-        $result.Issue = 'leonidacord.ini is missing. Run Repair to create it with defaults.'
-        return $result
-    }
+    $doctor = Join-Path $LarpDirectory 'bin\leonidacord-doctor.exe'
     try {
-        $content = [Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes($path))
-        if ($content.Contains([char]0)) { throw 'Unsupported encoding.' }
-        foreach ($line in ($content -split "`n")) {
-            if ($line.TrimStart([char]0xFEFF) -cmatch '^\s*(image|text)\s*=\s*([^;#]*)') {
-                $result[$Matches[1]] = $Matches[2].Trim(' ', "`t", "`r")
-            }
-        }
+        $settings = @(& $doctor --settings)
+        if ($LASTEXITCODE -ne 0 -or $settings.Count -lt 2) { throw 'Settings unavailable.' }
+        return @{ Image = $settings[0]; Text = $settings[1]; Issue = ($settings | Select-Object -Skip 2) -join ' ' }
     } catch {
-        $result.Issue = 'Could not read leonidacord.ini. Check that it is a UTF-8 text file.'
+        return @{ Image = 'cover'; Text = 'off'; Issue = 'Could not run the native settings check. Run Repair.' }
     }
-    return $result
 }
 
 function Test-DiscordPipe {
@@ -123,12 +113,8 @@ function Get-Checks($Settings, $Events) {
         Check WARN 'Companion' 'Could not verify LeonidaCord.exe. Close the game and check again.'
     }
 
-    $imageValid = $Settings.Image -cin 'cover', 'cover2'
-    $textValid = $Settings.Text -cin 'on', 'off'
     if ($Settings.Issue) {
         Check WARN 'Settings' $Settings.Issue
-    } elseif (-not ($imageValid -and $textValid)) {
-        Check WARN 'Settings' 'Use image = cover or cover2 and text = on or off in leonidacord.ini.'
     } else {
         Check PASS 'Settings' ("image = {0}, text = {1}" -f $Settings.Image, $Settings.Text)
     }

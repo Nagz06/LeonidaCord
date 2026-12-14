@@ -12,6 +12,7 @@ struct PublishResult {
 
     State state = State::Pending;
     std::string error;
+    bool rejected = false;
 };
 
 class DiscordPresence {
@@ -23,7 +24,7 @@ public:
     DiscordPresence(const DiscordPresence&) = delete;
     DiscordPresence& operator=(const DiscordPresence&) = delete;
 
-    std::shared_ptr<const PublishResult> publish(std::string_view details = {});
+    std::shared_ptr<const PublishResult> publish(std::string_view details = {}, std::string_view state = {});
     void poll();
     void clear();
 
@@ -32,12 +33,13 @@ private:
     bool send(std::uint32_t opcode, const std::string& body);
     void sendActivity();
     void handle(std::uint32_t opcode, const std::string& body);
-    void fail(std::string error);
+    void fail(std::string error, bool rejected = false);
     void disconnect();
 
     std::uint64_t applicationId_;
     std::string activityFields_;
     std::string details_;
+    std::string state_;
     void* pipe_;
     bool ready_ = false;
     std::string received_;

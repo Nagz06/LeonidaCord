@@ -10,6 +10,8 @@ namespace {
 
 using leonidacord::GameplayActivity;
 using leonidacord::GameplayState;
+using leonidacord::GameplayVersion;
+using leonidacord::Character;
 using leonidacord::Region;
 using vise::game::NativeInvoker;
 namespace natives = vise::natives;
@@ -26,6 +28,7 @@ enum class VehicleClass : std::int32_t {
 vise_handle_t tick{};
 ULONGLONG nextSample = 0;
 wchar_t mappingName[64]{};
+wchar_t legacyMappingName[64]{};
 
 Region findRegion(vise::Vec3 position) {
     const auto [x, y, z] = position;
@@ -59,39 +62,54 @@ GameplayState findDrivingState(NativeInvoker native, vise::NativeHandle vehicle)
     }
 }
 
-GameplayState findMovement(NativeInvoker native, vise::NativeHandle ped) {
+void sampleMovement(NativeInvoker native, vise::NativeHandle ped, GameplayActivity& activity) {
     const auto inVehicle = native.try_call<bool>(natives::PED::IS_PED_IN_ANY_VEHICLE,
                                                  ped, false, false, false);
     if (!inVehicle) {
-        return GameplayState::Unknown;
+        return;
     }
     if (*inVehicle) {
         const auto vehicle = native.call<vise::NativeHandle>(natives::PED::GET_VEHICLE_PED_IS_USING,
                                                              ped, false);
         if (!vehicle.valid()) {
-            return GameplayState::Unknown;
+            return;
         }
         const auto driver = native.try_call<vise::NativeHandle>(natives::VEHICLE::GET_PED_IN_VEHICLE_SEAT,
                                                                 vehicle, std::int32_t{-1});
-        if (!driver) {
-            return GameplayState::Unknown;
+        if (driver) {
+            activity.state = driver->lo == ped.lo && driver->hi == ped.hi
+                ? findDrivingState(native, vehicle) : GameplayState::Passenger;
+            const auto speed = native.try_call<float>(natives::ENTITY::GET_ENTITY_SPEED, vehicle);
+            if (speed && *speed >= 0.0f && *speed <= leonidacord::maxSpeedTenths / 10.0f) {
+                activity.speedTenths = static_cast<int>(std::lround(*speed * 10.0f));
+            }
         }
-        if (driver->lo != ped.lo || driver->hi != ped.hi) {
-            return GameplayState::Passenger;
+    } else if (native.call<bool>(natives::PED::IS_PED_IN_PARACHUTE_FREE_FALL, ped)) {
+        activity.state = GameplayState::Skydiving;
+    } else if (native.call<bool>(natives::PED::IS_PED_SWIMMING_UNDER_WATER, ped)) {
+        activity.state = GameplayState::Diving;
+    } else if (native.call<bool>(natives::PED::IS_PED_SWIMMING, ped)) {
+        activity.state = GameplayState::Swimming;
+    } else if (native.call<bool>(natives::PED::IS_PED_CLIMBING, ped)) {
+        activity.state = GameplayState::Climbing;
+    } else if (native.call<bool>(natives::PED::IS_PED_ON_FOOT, ped)) {
+        const auto speed = native.call<float>(natives::ENTITY::GET_ENTITY_SPEED, ped);
+        if (native.call<bool>(natives::TASK::IS_PED_SPRINTING, ped)) {
+            activity.state = GameplayState::Sprinting;
+        } else if (speed >= 2.5f) {
+            activity.state = GameplayState::Running;
+        } else {
+            activity.state = speed >= 0.3f ? GameplayState::Walking : GameplayState::OnFoot;
         }
-        return findDrivingState(native, vehicle);
     }
-    if (native.call<bool>(natives::PED::IS_PED_SWIMMING, ped)) {
-        return GameplayState::Swimming;
+}
+
+Character findCharacter(NativeInvoker native) {
+    switch (native.call<std::uint32_t>(natives::PLAYER::_GET_PLAYER_CHARACTER_HASH, std::uint32_t{0})) {
+    case 0x072B3FF4: return Character::Jason;
+    case 0xD058819F: return Character::Lucia;
+    default: return Character::Unknown;
     }
-    if (!native.call<bool>(natives::PED::IS_PED_ON_FOOT, ped)) {
-        return GameplayState::Unknown;
-    }
-    const auto speed = native.call<float>(natives::ENTITY::GET_ENTITY_SPEED, ped);
-    if (speed >= 2.5f) {
-        return GameplayState::Running;
-    }
-    return speed >= 0.3f ? GameplayState::Walking : GameplayState::OnFoot;
 }
 
 GameplayActivity sampleGameplay(const vise_host_api_v1* host) {
@@ -110,12 +128,23 @@ GameplayActivity sampleGameplay(const vise_host_api_v1* host) {
     if (!ped.valid() || !native.call<bool>(natives::ENTITY::DOES_ENTITY_EXIST, ped)) {
         return {};
     }
-    const auto state = findMovement(native, ped);
-    if (state == GameplayState::Unknown) {
-        return {};
+    if (native.call<bool>(natives::PED::IS_PED_DEAD_OR_DYING, ped, true)) {
+        return {GameplayState::Incapacitated};
     }
-    const auto coords = native.try_call<vise::Vec3>(natives::ENTITY::GET_ENTITY_COORDS, ped, true);
-    return {state, coords ? findRegion(*coords) : Region::Unknown};
+
+    GameplayActivity activity;
+    sampleMovement(native, ped, activity);
+    activity.character = findCharacter(native);
+    const auto stars = native.call<std::int32_t>(natives::PLAYER::GET_PLAYER_WANTED_LEVEL, ped);
+    if (stars >= 1 && stars <= 6) {
+        activity.wantedStars = static_cast<unsigned>(stars);
+    }
+    if (activity.state != GameplayState::Unknown) {
+        if (const auto coords = native.try_call<vise::Vec3>(natives::ENTITY::GET_ENTITY_COORDS, ped, true)) {
+            activity.region = findRegion(*coords);
+        }
+    }
+    return activity;
 }
 
 void VISE_CALL onTick(void* user, double) {
@@ -125,13 +154,18 @@ void VISE_CALL onTick(void* user, double) {
     }
     nextSample = now + 1000;
 
-    const auto mapping = OpenFileMappingW(FILE_MAP_WRITE, FALSE, mappingName);
+    auto version = GameplayVersion::Current;
+    auto mapping = OpenFileMappingW(FILE_MAP_WRITE, FALSE, mappingName);
+    if (!mapping) {
+        version = GameplayVersion::Legacy;
+        mapping = OpenFileMappingW(FILE_MAP_WRITE, FALSE, legacyMappingName);
+    }
     if (!mapping) {
         return;
     }
     if (const auto view = MapViewOfFile(mapping, FILE_MAP_WRITE, 0, 0, sizeof(LONG64))) {
         const auto activity = sampleGameplay(static_cast<const vise_host_api_v1*>(user));
-        InterlockedExchange64(static_cast<LONG64*>(view), leonidacord::packGameplay(activity, now));
+        InterlockedExchange64(static_cast<LONG64*>(view), leonidacord::packGameplay(activity, now, version));
         UnmapViewOfFile(view);
     }
     CloseHandle(mapping);
@@ -150,7 +184,8 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info) {
     if (const auto status = vise::fill_info(info, "LeonidaCord", "1.0.3", "LeonidaCord"); status != VISE_OK) {
         return status;
     }
-    leonidacord::gameplayMappingName(mappingName, GetCurrentProcessId());
+    leonidacord::gameplayMappingName(mappingName, GetCurrentProcessId(), GameplayVersion::Current);
+    leonidacord::gameplayMappingName(legacyMappingName, GetCurrentProcessId(), GameplayVersion::Legacy);
     nextSample = 0;
     return api.register_tick(onTick, const_cast<vise_host_api_v1*>(host), &tick);
 }

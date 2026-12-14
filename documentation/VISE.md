@@ -1,6 +1,6 @@
 # Gameplay text with VISE
 
-The optional VISE add-on adds gameplay text to your Discord card on LarpCity and Vodka, such as **Cycling in Vice City**, **Loading**, or **In a cutscene**.
+The optional VISE add-on adds gameplay text to your Discord card on LarpCity and Vodka. A session can show **Cruising at 45 mph in Vice City** alongside **Wanted 3 stars | Playing as Lucia**. [Configuration](configuration.md)
 
 ## Enable gameplay text
 
@@ -8,17 +8,17 @@ The optional VISE add-on adds gameplay text to your Discord card on LarpCity and
 2. With VISE installed for GTA VI **1.0.2.1**, set `text = on` in `leonidacord.ini` beside LarpCity's `options.ini` or Vodka's `vodka.exe`. [VISE releases](https://github.com/letilav0/VISE/releases)
 3. Relaunch GTA VI as usual and load into gameplay. In Vodka, leave native mods and `LeonidaCordVodka.dll` enabled so the mod can start the companion.
 
-Set `text = off` and relaunch GTA VI to hide the extra line. Missing VISE or expired gameplay data leaves the normal title, artwork, and timer. See [Installer and uninstall](https://github.com/itzdaimy/LeonidaCord/blob/main/documentation/installer.md) for plugin cleanup.
+Set `text = off` and relaunch GTA VI to hide gameplay fields. When VISE is absent or the sample expires, the card shows the title and any enabled artwork and timer. [Installer and uninstall](installer.md)
 
-## How the line is generated
+## Gameplay states and details
 
 When `text = on`, the companion creates a small shared memory mapping for the runner's process ID. The add-on opens that mapping on a VISE script tick, at most once per second. It skips gameplay queries when the mapping is absent.
 
-The add-on checks read-only loading screen and cutscene flags first. When either is active, it sends a generic label by itself. These labels depend on VISE being able to sample during the transition.
+The add-on checks read-only loading screen and cutscene flags first. A valid player who is dead or dying gets an **Incapacitated** label. These states omit region, speed, wanted level, and protagonist. Loading labels depend on VISE being able to sample during the transition.
 
-During gameplay, the add-on checks that the screen is faded in and that a valid player character exists. It distinguishes driving from riding as a passenger and recognizes motorcycles, bicycles, boats, and aircraft from the vehicle class. Aircraft report **Flying** when airborne and **In an aircraft** on the ground. The add-on recognizes swimming and uses on-foot speed to distinguish standing, walking, and running. It compares world coordinates with broad boundaries for Vice City, Vice Beach or the Keys, the South Coast, Port Gellhorn, and the Leonida Highlands. With an unknown region, Discord can show just the movement.
+During gameplay, the add-on recognizes driving, riding as a passenger, motorcycles, bicycles, boats, airborne aircraft, and grounded aircraft. It reads speed from the occupied vehicle. On foot it distinguishes standing, walking, running, sprinting, and climbing. In water it distinguishes surface swimming and diving. **Skydiving** uses the game's parachute free-fall flag. The add-on can also identify Jason or Lucia and report up to six wanted stars.
 
-The shared value contains a gameplay state code, a region code, and a timestamp. The companion discards samples older than five seconds and spaces out changes to the activity details. Raw coordinates stay in the runner. See [the add-on source](https://github.com/itzdaimy/LeonidaCord/blob/main/src/vise_gameplay.cpp) and [the shared value format](https://github.com/itzdaimy/LeonidaCord/blob/main/src/gameplay_activity.h).
+The add-on uses broad boundaries for Vice City, Vice Beach or the Keys, the South Coast, Port Gellhorn, and the Leonida Highlands. Raw coordinates stay in the runner. The shared sample carries the movement state, region, protagonist, wanted level, vehicle speed, and a timestamp. The companion discards samples older than five seconds and continues to accept movement and region from older add-ons. [Sampler](../src/vise_gameplay.cpp) · [Shared sample format](../src/gameplay_activity.h)
 
 ## Build and compatibility
 
@@ -26,7 +26,7 @@ Pass the VISE SDK to `build.bat` to compile the add-on. See [Building and testin
 
 The add-on uses the VISE host ABI, script tick capability, and gameplay natives for GTA VI 1.0.2.1. When updating that combination, verify that VISE loads the plugin, movement states still match gameplay, and region boundaries still make sense.
 
-The add-on previously loaded under VISE 0.4.0 on GTA VI 1.0.2.1 with LarpCity v1.3.1-rc.1 Windows NVIDIA, Series X. Live Discord updates for the expanded labels and loading-screen coverage still need verification.
+The add-on previously loaded under VISE 0.4.0 on GTA VI 1.0.2.1 with LarpCity v1.3.1-rc.1 Windows NVIDIA, Series X. The expanded sampler was checked with simulated gameplay and mock Discord IPC. Live gameplay and desktop rendering still need verification.
 
 Vodka 0.7.0 gameplay support targets the Windows VISE layout with `vise_core.dll` beside `vodka.exe` and `.asi` add-ons in `plugins`. The integration was checked with a simulated runner and VISE host. Live gameplay on Vodka is pending.
 

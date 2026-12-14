@@ -9,8 +9,7 @@
 
     try {
         $runner = Join-Path $PSScriptRoot 'bin\larp.exe'
-        $launcherStart = [System.Diagnostics.Process]::GetCurrentProcess().StartTime.ToFileTimeUtc()
-        $companionArguments = @($PID, $launcherStart, ('"{0}"' -f $runner))
+        $companionArguments = @('--larp', $PID, ('"{0}"' -f $runner))
         Start-Process -FilePath $companion -ArgumentList $companionArguments `
             -WorkingDirectory $companionDirectory -WindowStyle Hidden -ErrorAction Stop
     } catch {

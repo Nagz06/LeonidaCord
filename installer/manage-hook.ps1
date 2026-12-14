@@ -166,40 +166,56 @@ function Get-HookEdit([string]$Directory, [string]$Block, [bool]$Created) {
     }
 }
 
-function Get-SettingsEdit([string]$Directory, [switch]$Basic) {
+function Get-SettingsEdit([string]$Directory) {
     $path = Join-Path $Directory 'leonidacord.ini'
     $before = Read-Bytes $path
-    $gameplay = @(
-        '; Gameplay text in Discord. Set to on when VISE is installed.'
-        '; Relaunch Larp to apply this setting.'
-        'text = off'
-        ''
-    )
+    $templatePath = Join-Path $PSScriptRoot 'leonidacord.example.ini'
     if ($null -eq $before) {
-        $defaults = @(
-            '; LeonidaCord'
-            ''
-            '; Discord Rich Presence image'
-            '; To switch images, move the leading semicolon to the other image line and relaunch the game.'
-            'image = cover'
-            '; image = cover2'
-            ''
-        )
-        if (-not $Basic) { $defaults += $gameplay }
-        $after = [Text.Encoding]::UTF8.GetBytes(($defaults -join "`r`n"))
-    } else {
-        if ($Basic) { return }
-        $source = Read-EditableText $before
-        if ($source.Text -cmatch '(?m)(?:^|\r)[ \t]*text[ \t]*=') { return }
-        $newline = [regex]::Match($source.Text, '\r\n|\n|\r').Value
-        if (-not $newline) { $newline = "`r`n" }
-        $suffix = $gameplay -join $newline
-        if ($source.Text.Length -gt 0) {
-            $suffix = $newline + $suffix
-            if ($source.Text -notmatch '[\r\n]\z') { $suffix = $newline + $suffix }
-        }
-        $after = [byte[]]($before + $source.Encoding.GetBytes($suffix))
+        return @{ Path = $path; Before = $null; After = [IO.File]::ReadAllBytes($templatePath) }
     }
+
+    $source = Read-EditableText $before
+    $lineBreak = '\r\n|\n|\r'
+    $setting = '^[ \t]*(?<comment>[;#][ \t]*)?(?<key>[a-z][a-z0-9_]*)[ \t]*='
+    $documented = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    $active = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    foreach ($line in ($source.Text -split $lineBreak)) {
+        if ($line -cmatch $setting) {
+            $null = $documented.Add($Matches['key'])
+            if (-not $Matches['comment']) { $null = $active.Add($Matches['key']) }
+        }
+    }
+
+    $newline = [regex]::Match($source.Text, $lineBreak).Value
+    if (-not $newline) { $newline = "`r`n" }
+    $template = ([IO.File]::ReadAllText($templatePath) -replace $lineBreak, "`n").TrimEnd([char]10)
+    $additions = foreach ($section in ($template -split '\n{2,}')) {
+        $hasMissingSettings = $false
+        $lines = foreach ($line in ($section -split '\n')) {
+            if ($line -cmatch $setting) {
+                $key = $Matches['key']
+                if ($Matches['comment']) {
+                    if (-not $documented.Add($key)) { continue }
+                } else {
+                    if (-not $active.Add($key)) { continue }
+                    $null = $documented.Add($key)
+                }
+                $hasMissingSettings = $true
+            }
+            $line
+        }
+        if ($hasMissingSettings) { $lines -join $newline }
+    }
+    if (-not $additions) { return }
+
+    $suffix = '; LeonidaCord settings added by Setup' + $newline +
+        '; Remove the leading semicolon to customize an option. Relaunch the game after editing.' +
+        $newline + $newline + ($additions -join ($newline + $newline)) + $newline
+    if ($source.Text.Length -gt 0) {
+        $suffix = $newline + $suffix
+        if ($source.Text -notmatch '[\r\n]\z') { $suffix = $newline + $suffix }
+    }
+    $after = [byte[]]($before + $source.Encoding.GetBytes($suffix))
     return @{ Path = $path; Before = $before; After = $after }
 }
 
@@ -314,7 +330,7 @@ function Get-VodkaChanges([string]$Target) {
                 $pluginDirectoryCreated = $pluginDirectoryCreated -or $plugin.CreateParent
             }
         }
-        $settings = Get-SettingsEdit $Target -Basic:($null -eq $pluginPayload)
+        $settings = Get-SettingsEdit $Target
         if ($null -ne $settings) { $edits += $settings }
         $newState = [Text.Encoding]::UTF8.GetBytes((@{
             Folder = $Target; ModHash = $modEdit.Hash; ConfigHash = $configEdit.Hash

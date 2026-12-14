@@ -33,6 +33,29 @@ std::string escape(std::string_view text) {
     return escaped;
 }
 
+std::string_view limitActivityText(std::string_view text) {
+    constexpr std::size_t maxBytes = 128;
+    const auto continuation = [](char byte) { return (static_cast<unsigned char>(byte) & 0xC0) == 0x80; };
+    if (text.empty()) {
+        return {};
+    }
+    std::size_t next = 1;
+    while (next < text.size() && continuation(text[next])) {
+        ++next;
+    }
+    if (next == text.size()) {
+        return {};
+    }
+    if (text.size() <= maxBytes) {
+        return text;
+    }
+    auto length = maxBytes;
+    while (continuation(text[length])) {
+        --length;
+    }
+    return text.substr(0, length);
+}
+
 std::string field(std::string_view json, std::string_view key) {
     const auto marker = std::format("\"{}\":\"", key);
     auto position = json.find(marker);
@@ -60,16 +83,18 @@ DiscordPresence::DiscordPresence(std::uint64_t applicationId, const std::string&
         assets = std::format(R"(,"assets":{{"large_image":"{}","large_text":"{}"}})",
                              escape(assetKey), gameName);
     }
-    activityFields_ = std::format(R"("name":"{}","timestamps":{{"start":{}}}{})", gameName,
-                                  startUnixSeconds * 1000, assets);
+    const auto timestamps = startUnixSeconds == 0 ? std::string{}
+        : std::format(R"(,"timestamps":{{"start":{}}})", startUnixSeconds * 1000);
+    activityFields_ = std::format(R"("name":"{}"{}{})", gameName, timestamps, assets);
 }
 
 DiscordPresence::~DiscordPresence() {
     disconnect();
 }
 
-std::shared_ptr<const PublishResult> DiscordPresence::publish(std::string_view details) {
-    details_ = details;
+std::shared_ptr<const PublishResult> DiscordPresence::publish(std::string_view details, std::string_view state) {
+    details_ = limitActivityText(details);
+    state_ = limitActivityText(state);
     pending_ = std::make_shared<PublishResult>();
     nonce_ = std::to_string(++sequence_);
 
@@ -162,8 +187,10 @@ bool DiscordPresence::send(std::uint32_t opcode, const std::string& body) {
 void DiscordPresence::sendActivity() {
     const auto detailsField = details_.empty() ? std::string{}
         : std::format(R"(,"details":"{}")", escape(details_));
-    const auto body = std::format(R"({{"cmd":"SET_ACTIVITY","args":{{"pid":{},"activity":{{{}{}}}}},"nonce":"{}"}})",
-                                  GetCurrentProcessId(), activityFields_, detailsField, nonce_);
+    const auto stateField = state_.empty() ? std::string{}
+        : std::format(R"(,"state":"{}")", escape(state_));
+    const auto body = std::format(R"({{"cmd":"SET_ACTIVITY","args":{{"pid":{},"activity":{{{}{}{}}}}},"nonce":"{}"}})",
+                                  GetCurrentProcessId(), activityFields_, detailsField, stateField, nonce_);
     if (!send(Frame, body)) {
         fail("Discord closed the connection.");
     }
@@ -177,7 +204,7 @@ void DiscordPresence::handle(std::uint32_t opcode, const std::string& body) {
 
     if (opcode == Close) {
         const auto message = field(body, "message");
-        fail(message.empty() ? "Discord closed the connection." : message);
+        fail(message.empty() ? "Discord closed the connection." : message, message == "Invalid Client ID");
         return;
     }
 
@@ -199,16 +226,17 @@ void DiscordPresence::handle(std::uint32_t opcode, const std::string& body) {
     }
 
     if (event == "ERROR") {
-        fail(field(body, "message"));
+        fail(field(body, "message"), true);
         return;
     }
     pending_->state = PublishResult::State::Published;
 }
 
-void DiscordPresence::fail(std::string error) {
+void DiscordPresence::fail(std::string error, bool rejected) {
     disconnect();
     if (pending_ && pending_->state == PublishResult::State::Pending) {
         pending_->error = std::move(error);
+        pending_->rejected = rejected;
         pending_->state = PublishResult::State::Failed;
     }
 }

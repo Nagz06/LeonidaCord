@@ -3,11 +3,15 @@
 #include <windows.h>
 
 #include "doctor_script.h"
+#include "presence_settings.h"
 
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <iterator>
+#include <sstream>
 #include <string>
+#include <string_view>
 
 namespace {
 
@@ -18,9 +22,29 @@ int startupError(const char* message) {
     return 1;
 }
 
+int printSettings(const std::filesystem::path& path) {
+    std::ifstream file(path);
+    if (!file) {
+        std::error_code error;
+        const bool exists = std::filesystem::exists(path, error);
+        std::cout << "cover\noff\n" << (exists || error
+            ? "Could not read leonidacord.ini."
+            : "leonidacord.ini is missing. Run Repair to create it with defaults.") << '\n';
+        return 0;
+    }
+    file.close();
+
+    std::ostringstream warnings;
+    const auto settings = leonidacord::readPresenceSettings(path, warnings);
+    std::cout << (settings.artworkKey.empty() ? "off" : settings.artworkKey) << '\n'
+              << (settings.gameplayText ? "on" : "off") << '\n'
+              << warnings.str();
+    return 0;
+}
+
 }  // namespace
 
-int main() {
+int wmain(int argc, wchar_t** argv) {
     std::wstring executable(32768, L'\0');
     const auto length = GetModuleFileNameW(nullptr, executable.data(),
                                            static_cast<DWORD>(executable.size()));
@@ -29,6 +53,9 @@ int main() {
     }
     executable.resize(length);
     const auto larpDirectory = std::filesystem::path(executable).parent_path().parent_path();
+    if (argc == 2 && std::wstring_view(argv[1]) == L"--settings") {
+        return printSettings(larpDirectory / "leonidacord.ini");
+    }
 
     std::wstring systemDirectory(MAX_PATH, L'\0');
     const auto systemLength = GetSystemDirectoryW(systemDirectory.data(), MAX_PATH);

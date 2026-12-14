@@ -61,7 +61,7 @@ Use a disposable LarpCity installation for setup tests. Record the LeonidaCord b
 | Setup lifecycle | Install, repair, move to another test folder, and uninstall. Verify the installer manages its own hook and add-on, preserves edits to `leonidacord.ini`, and leaves existing personal script content and other plugins in place. |
 | Vodka | Select Vodka alone, then select both launchers with separate folders. In a disposable Vodka installation, check that shader preparation leaves Discord idle, Play starts presence, and quitting clears it. Disable the mod in Vodka and verify that reinstall preserves the disabled state and uninstall removes the managed files. Record the Vodka version, game build, and console profile. |
 | Doctor | Run the installed doctor from `Larp\bin`, remove a managed test file and repair it, test Discord, and open the report ZIP. Verify the archive contains check results and recognized event summaries. |
-| Older settings | Run setup over an INI that contains only the image selection. Check that setup keeps that selection and adds `text = off`. |
+| Older settings | Run setup over a customized INI and check that it appends the missing options and explanations after the original contents. Verify that an existing `text = on` or `text = off` choice still applies. Rerun setup and verify that the INI is byte-for-byte identical. |
 
 ## Package a release
 

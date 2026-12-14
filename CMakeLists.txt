@@ -13,8 +13,11 @@ target_compile_features(LeonidaCordDiscord PUBLIC cxx_std_20)
 add_executable(LeonidaCordPresence src/presence.cpp)
 target_link_libraries(LeonidaCordPresence PRIVATE LeonidaCordDiscord)
 
+add_library(LeonidaCordSettings STATIC src/presence_settings.cpp)
+target_compile_features(LeonidaCordSettings PUBLIC cxx_std_20)
+
 add_executable(LeonidaCord WIN32 src/larp_presence.cpp)
-target_link_libraries(LeonidaCord PRIVATE LeonidaCordDiscord shell32)
+target_link_libraries(LeonidaCord PRIVATE LeonidaCordDiscord LeonidaCordSettings shell32)
 
 add_library(LeonidaCordVodka MODULE src/vodka_mod.cpp)
 target_compile_features(LeonidaCordVodka PRIVATE cxx_std_20)
@@ -26,7 +29,7 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${doctor_script}
 file(READ "${doctor_script}" LEONIDACORD_DOCTOR_SCRIPT)
 configure_file(src/doctor_script.h.in doctor_script.h @ONLY)
 add_executable(leonidacord-doctor src/doctor.cpp)
-target_compile_features(leonidacord-doctor PRIVATE cxx_std_20)
+target_link_libraries(leonidacord-doctor PRIVATE LeonidaCordSettings)
 target_include_directories(leonidacord-doctor PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 
 set(LEONIDACORD_VISE_SDK "" CACHE PATH "Optional VISE SDK directory containing include/vise_game.hpp")

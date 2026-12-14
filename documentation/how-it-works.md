@@ -15,8 +15,8 @@ flowchart TD
 ## From launch to exit
 
 1. Both stock launcher profiles run `bin\launch.ps1`. The script runs the local `user.ps1` hook before it starts `bin\larp.exe`.
-2. The LeonidaCord block in `user.ps1` launches the companion in the background. It passes the launcher's process ID, the launcher's creation time, and the expected path to the runner.
-3. The companion checks that the original launcher is still alive and waits up to 20 seconds for its direct child `larp.exe`. The child's executable path must match the selected LarpCity installation. Its creation time must be on or after the launcher's. A runner from another LarpCity session won't match.
+2. The LeonidaCord block in `user.ps1` passes the launcher PID and expected runner path to the background companion.
+3. The companion reads the launcher's creation time through Windows and waits up to 20 seconds for its direct child `larp.exe`. The child's executable path must match the selected LarpCity installation. Its creation time must be on or after the launcher's.
 4. A Windows mutex allows one companion to manage presence per Windows session. The companion reads `leonidacord.ini` and uses the matched runner's creation time as the start of the activity.
 5. While the runner is alive, the companion publishes activity and retries when Discord is unavailable. Reconnects and gameplay text updates reuse the runner's original start timestamp.
 6. When the runner exits, the companion requests an activity clear if it has an open, ready Discord connection, briefly processes replies, and exits.
@@ -25,7 +25,7 @@ Vodka loads `LeonidaCordVodka.dll` for game execution through its native mod loa
 
 ## Discord IPC
 
-The companion opens one of Discord's local named pipes, `\\.\pipe\discord-ipc-0` through `discord-ipc-9`. It sends the public Discord application ID in the handshake, waits for `READY`, and publishes with `SET_ACTIVITY`. The activity contains the game name, the runner start timestamp, the artwork key, and a `details` string when gameplay text is available. The [Discord test tool](building-and-testing.md#test-discord-without-the-game) uses the same IPC implementation as the companion.
+The companion opens one of Discord's local named pipes, `\\.\pipe\discord-ipc-0` through `discord-ipc-9`. It sends the public Discord application ID in the handshake, waits for `READY`, and publishes with `SET_ACTIVITY`. The activity contains the game name and can include artwork, a start timestamp, and the `details` and `state` gameplay fields. The [Discord test tool](building-and-testing.md#test-discord-without-the-game) uses the same IPC implementation. [Discord RPC reference](https://github.com/discord/discord-api-docs/blob/main/developers/topics/rpc.mdx#set_activity)
 
 Activity responses are matched by nonce. The companion allows up to 10 seconds for a publish acknowledgement, retries unavailable publishes after 5 seconds, and refreshes an acknowledged activity after 15 seconds. The IPC connection also answers pings and handles pipe closure. A clear request uses `SET_ACTIVITY` with the companion's process ID and omits the activity body.
 
@@ -34,7 +34,8 @@ Activity responses are matched by nonce. The companion allows up to 10 seconds f
 | File | Responsibility |
 | --- | --- |
 | [`scripts/larp-user.ps1`](../scripts/larp-user.ps1) | Startup block embedded in the selected runner's `user.ps1` |
-| [`src/larp_presence.cpp`](../src/larp_presence.cpp) | Runner identity, settings, session lifecycle, and optional gameplay text |
+| [`src/larp_presence.cpp`](../src/larp_presence.cpp) | Runner identity and presence lifecycle |
+| [`src/presence_settings.cpp`](../src/presence_settings.cpp) | INI validation and gameplay text formatting |
 | [`src/vodka_mod.cpp`](../src/vodka_mod.cpp) | Native Vodka mod that starts the companion |
 | [`src/discord_presence.cpp`](../src/discord_presence.cpp) | Discord IPC framing, handshake, publish acknowledgement, and clear |
 | [`src/presence.cpp`](../src/presence.cpp) | Console tool for testing Discord independently |

@@ -11,6 +11,7 @@ Setup installs LeonidaCord for the current Windows user. Select **Larp**, **Vodk
 | `%LOCALAPPDATA%\Programs\LeonidaCord\larp-install.json` | Records the selected LarpCity folder and which integration files setup manages |
 | `%LOCALAPPDATA%\Programs\LeonidaCord\vodka-install.json` | Records the selected Vodka folder and its managed mod files |
 | `%LOCALAPPDATA%\Programs\LeonidaCord\LeonidaCord.log` | Companion log, created during a launch |
+| `%LOCALAPPDATA%\Programs\LeonidaCord\leonidacord.example.ini` | Full [configuration example](../installer/leonidacord.example.ini) with defaults and instructions |
 | `%LOCALAPPDATA%\Programs\LeonidaCord\repair\` | Local copies of the files the doctor can restore |
 | `<LarpCity>\user.ps1` | The setup-managed LeonidaCord block and any personal launcher settings |
 | `<LarpCity>\leonidacord.ini` | Artwork and gameplay text settings |

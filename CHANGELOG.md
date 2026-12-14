@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.0.6 (2026-12-14)
+
+- Expanded optional VISE presence on LarpCity and Vodka with wanted levels up to six stars, Jason and Lucia, and vehicle speed in mph or km/h.
+- Added skydiving, underwater diving, climbing, sprinting, and incapacitation labels.
+- Added a fully commented INI for controlling which gameplay details are shared, the wording and layout of both Discord fields, speed units and rounding, artwork, and elapsed time. Reinstalling appends missing options and explanations to the existing INI while keeping your choices.
+- Added an experimental `game_profile` option that tries Discord's GTA VI catalog ID and falls back to the LeonidaCord application if Discord rejects it.
+- Moved Larp launcher process checks and Doctor's INI validation into C++.
+- Kept compatibility with older Larp startup hooks and VISE add-ons that publish movement and region only.
+
 ## v1.0.5 (2026-12-13)
 
 - Added optional VISE gameplay text for Vodka, including movement, approximate regions, loading, and cutscenes.

@@ -7,7 +7,7 @@
 [Setup]
 AppId={{703ECB6E-E526-4AE2-A86F-69609C146E65}
 AppName=LeonidaCord
-AppVersion=1.0.5
+AppVersion=1.0.6
 DefaultDirName={localappdata}\Programs\LeonidaCord
 DefaultGroupName=LeonidaCord
 DisableDirPage=yes
@@ -41,6 +41,8 @@ Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\THIRD_PARTY_NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "manage-hook.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "manage-hook.ps1"; Flags: dontcopy
+Source: "leonidacord.example.ini"; DestDir: "{app}"; Flags: ignoreversion
+Source: "leonidacord.example.ini"; Flags: dontcopy
 Source: "..\scripts\larp-user.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\scripts\larp-user.ps1"; Flags: dontcopy
 #ifdef BundleVise
@@ -170,6 +172,7 @@ begin
     Exit;
   end;
   ExtractTemporaryFile('manage-hook.ps1');
+  ExtractTemporaryFile('leonidacord.example.ini');
   if LauncherPage.Values[0] then begin
     ExtractTemporaryFile('larp-user.ps1');
     ExtractTemporaryFile('leonidacord-doctor.exe');
@@ -205,7 +208,8 @@ begin
       'Resolve the error and rerun setup.';
   end else if CurPageID = wpFinished then begin
     WizardForm.FinishedLabel.Caption := WizardForm.FinishedLabel.Caption + #13#10#13#10 +
-      'To change your Discord image, edit leonidacord.ini in your selected launcher folder.';
+      'To customize your Discord card, edit leonidacord.ini in your selected launcher folder. ' +
+      'Setup adds missing options and keeps your existing settings.';
   end;
 end;
 

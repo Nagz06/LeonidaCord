@@ -14,7 +14,7 @@ LeonidaCord shows Grand Theft Auto VI on your Discord profile when you play thro
 | Artwork options | Optional gameplay text |
 | --- | --- |
 | ![Discord activity with the default GTA VI cover artwork](documentation/images/showcase/cover1.png) | ![Discord activity showing Driving in Vice City](documentation/images/showcase/driving_vc.png) |
-| ![Discord activity with the alternate VI logo artwork](documentation/images/showcase/cover2.png) | ![Discord activity showing Walking in Vice City](documentation/images/showcase/walking_vc.png) |
+| ![Discord activity with the alternate VI logo artwork](documentation/images/showcase/cover2.png) | ![Discord activity showing Walking in Vice City](documentation/images/showcase/Jason_wanted_walking.png) |
 
 ## Requirements
 
@@ -46,7 +46,7 @@ image = cover
 text = off
 ```
 
-To switch artwork, move the semicolon from `image = cover2` to `image = cover`. Set `text = on` to show movement and an approximate region when VISE provides gameplay data. [Configuration](documentation/configuration.md) · [Gameplay text](documentation/VISE.md)
+Set `image = cover2` for the alternate artwork. Set `text = on` to share movement, vehicle speed, wanted stars, and the active protagonist when VISE provides gameplay data. The INI example explains how to change the units, wording, layout, and which details you share. [Configuration](documentation/configuration.md) · [Full INI example](installer/leonidacord.example.ini)
 
 ## Update or uninstall
 

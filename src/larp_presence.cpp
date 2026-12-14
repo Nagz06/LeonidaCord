@@ -5,7 +5,7 @@
 #include <tlhelp32.h>
 
 #include "discord_presence.h"
-#include "gameplay_activity.h"
+#include "presence_settings.h"
 
 #include <cerrno>
 #include <chrono>
@@ -15,6 +15,7 @@
 #include <fstream>
 #include <limits>
 #include <optional>
+#include <sstream>
 #include <string_view>
 #include <thread>
 
@@ -24,12 +25,13 @@ using namespace std::chrono_literals;
 using Clock = std::chrono::steady_clock;
 using leonidacord::DiscordPresence;
 using leonidacord::GameplayActivity;
-using leonidacord::GameplayState;
+using leonidacord::GameplayText;
+using leonidacord::GameplayVersion;
+using leonidacord::PresenceSettings;
 using leonidacord::PublishResult;
-using leonidacord::Region;
 
-constexpr std::uint64_t applicationId = 1580938487501168728;
-constexpr char defaultArtworkKey[] = "cover";
+constexpr std::uint64_t leonidaCordAppId = 1580938487501168728;
+constexpr std::uint64_t gtaCatalogAppId = 1445160676522856458;
 constexpr std::uint64_t unixEpochFileTime = 116444736000000000;
 constexpr std::uint64_t fileTimeTicksPerSecond = 10000000;
 constexpr DWORD processAccess = PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE;
@@ -61,58 +63,20 @@ struct Runner {
     std::uint64_t created;
 };
 
-struct Settings {
-    std::string artworkKey = defaultArtworkKey;
-    bool gameplayText = false;
-};
-
 struct UnmapGameplay {
     void operator()(LONG64* view) const { UnmapViewOfFile(view); }
 };
 
 using GameplayView = std::unique_ptr<LONG64, UnmapGameplay>;
 
+struct GameplayMapping {
+    WinHandle handle;
+    GameplayView sample;
+};
+
 void record(std::ostream& log, std::string_view message) {
     const auto now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
     log << std::format("{:%FT%T}Z {}\n", now, message) << std::flush;
-}
-
-std::string_view trimIniWhitespace(std::string_view text) {
-    constexpr std::string_view whitespace = " \t\r";
-    const auto first = text.find_first_not_of(whitespace);
-    if (first == std::string_view::npos) {
-        return {};
-    }
-    return text.substr(first, text.find_last_not_of(whitespace) - first + 1);
-}
-
-Settings readSettings(const std::filesystem::path& runnerDirectory, std::ostream& log) {
-    std::ifstream config(runnerDirectory / "leonidacord.ini");
-    Settings settings;
-    for (std::string line; std::getline(config, line);) {
-        std::string_view entry = line;
-        if (entry.starts_with("\xEF\xBB\xBF")) {
-            entry.remove_prefix(3);
-        }
-        entry = entry.substr(0, entry.find_first_of(";#"));
-        const auto separator = entry.find('=');
-        if (separator == std::string_view::npos) {
-            continue;
-        }
-        const auto key = trimIniWhitespace(entry.substr(0, separator));
-        const auto value = trimIniWhitespace(entry.substr(separator + 1));
-        if (key == "image") {
-            settings.artworkKey = value;
-        } else if (key == "text") {
-            settings.gameplayText = value == "on";
-        }
-    }
-
-    if (settings.artworkKey != defaultArtworkKey && settings.artworkKey != "cover2") {
-        record(log, "Invalid image in leonidacord.ini. Using cover.");
-        settings.artworkKey = defaultArtworkKey;
-    }
-    return settings;
 }
 
 bool parsePositiveInteger(const wchar_t* text, std::uint64_t& value) {
@@ -190,59 +154,41 @@ std::optional<Runner> waitForRunner(HANDLE launcher, DWORD launcherId,
     return std::nullopt;
 }
 
-std::string gameplayDetails(GameplayActivity activity) {
-    std::string_view movement;
-    switch (activity.state) {
-    case GameplayState::OnFoot: movement = "On foot"; break;
-    case GameplayState::Walking: movement = "Walking"; break;
-    case GameplayState::Running: movement = "Running"; break;
-    case GameplayState::Driving: movement = "Driving"; break;
-    case GameplayState::Passenger: movement = "Riding as a passenger"; break;
-    case GameplayState::Swimming: movement = "Swimming"; break;
-    case GameplayState::Motorcycling: movement = "Riding a motorcycle"; break;
-    case GameplayState::Cycling: movement = "Cycling"; break;
-    case GameplayState::Boating: movement = "Boating"; break;
-    case GameplayState::Flying: movement = "Flying"; break;
-    case GameplayState::InAircraft: movement = "In an aircraft"; break;
-    case GameplayState::Loading: return "Loading";
-    case GameplayState::Cutscene: return "In a cutscene";
-    default: return {};
+GameplayMapping createGameplayMapping(DWORD pid, GameplayVersion version) {
+    wchar_t name[64];
+    leonidacord::gameplayMappingName(name, pid, version);
+    const auto handle = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, sizeof(LONG64), name);
+    const auto error = GetLastError();
+    WinHandle mapping(handle);
+    if (!mapping || error == ERROR_ALREADY_EXISTS) {
+        return {};
     }
-
-    switch (activity.region) {
-    case Region::ViceCity: return std::format("{} in Vice City", movement);
-    case Region::ViceBeachOrKeys: return std::format("{} near Vice Beach / the Keys", movement);
-    case Region::SouthCoast: return std::format("{} on the South Coast", movement);
-    case Region::PortGellhorn: return std::format("{} in Port Gellhorn", movement);
-    case Region::Highlands: return std::format("{} in the Leonida Highlands", movement);
-    default: return std::string(movement);
-    }
+    GameplayView sample(static_cast<LONG64*>(MapViewOfFile(handle, FILE_MAP_WRITE, 0, 0, sizeof(LONG64))));
+    return {std::move(mapping), std::move(sample)};
 }
 
-void followSession(const Runner& runner, const Settings& settings, std::ostream& log) {
+void followSession(const Runner& runner, const PresenceSettings& settings, std::ostream& log) {
     const auto start = (runner.created - unixEpochFileTime) / fileTimeTicksPerSecond;
     record(log, std::format("Attached to runner PID {}. Session start: {}.", runner.pid, start));
+    bool useGameProfile = settings.gameProfile;
+    if (useGameProfile) {
+        record(log, "Using the GTA VI catalog ID for Discord presence.");
+    }
 
-    WinHandle gameplayMapping;
-    GameplayView gameplay;
+    GameplayMapping gameplay;
+    GameplayMapping legacyGameplay;
     if (settings.gameplayText) {
-        wchar_t name[64];
-        leonidacord::gameplayMappingName(name, runner.pid);
-        const auto mapping = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE,
-                                                0, sizeof(LONG64), name);
-        const auto mappingError = GetLastError();
-        gameplayMapping.reset(mapping);
-        if (gameplayMapping && mappingError != ERROR_ALREADY_EXISTS) {
-            gameplay.reset(static_cast<LONG64*>(MapViewOfFile(gameplayMapping.get(), FILE_MAP_WRITE,
-                                                               0, 0, sizeof(LONG64))));
-        }
+        gameplay = createGameplayMapping(runner.pid, GameplayVersion::Current);
+        legacyGameplay = createGameplayMapping(runner.pid, GameplayVersion::Legacy);
     }
 
     std::unique_ptr<DiscordPresence> presence;
     std::shared_ptr<const PublishResult> pending;
     auto nextAction = Clock::now();
     auto nextDetailsUpdate = nextAction;
-    GameplayActivity sentActivity;
+    GameplayActivity lastSample;
+    GameplayText gameplayText;
+    GameplayText sentText;
     bool published = false;
     bool retrying = false;
 
@@ -261,28 +207,43 @@ void followSession(const Runner& runner, const Settings& settings, std::ostream&
                 retrying = false;
                 nextAction = now + refreshInterval;
             } else {
-                if (!retrying) {
+                const bool fallback = useGameProfile && pending->rejected;
+                if (fallback) {
+                    useGameProfile = false;
+                    record(log, "Discord rejected the GTA VI catalog activity. Switching to LeonidaCord.");
+                } else if (!retrying) {
                     const auto reason = pending->error.empty()
                         ? "Discord did not acknowledge the activity"
                         : pending->error;
                     record(log, std::format("Discord RPC unavailable. Retrying. {}", reason));
                 }
                 published = false;
-                retrying = true;
+                retrying = !fallback;
                 presence.reset();
-                nextAction = now + retryInterval;
+                nextAction = fallback ? now : now + retryInterval;
             }
             pending.reset();
         }
 
-        const auto activity = leonidacord::readGameplay(gameplay.get());
-        const bool updateDetails = published && activity != sentActivity && now >= nextDetailsUpdate;
+        auto sample = leonidacord::readGameplay(gameplay.sample.get(), GameplayVersion::Current);
+        if (!sample) {
+            sample = leonidacord::readGameplay(legacyGameplay.sample.get(), GameplayVersion::Legacy);
+        }
+        const auto activity = sample.value_or(GameplayActivity{});
+        if (activity != lastSample) {
+            gameplayText = leonidacord::formatGameplay(activity, settings);
+            lastSample = activity;
+        }
+
+        const bool updateDetails = published && gameplayText != sentText && now >= nextDetailsUpdate;
         if (!pending && (now >= nextAction || updateDetails)) {
             if (!presence) {
-                presence = std::make_unique<DiscordPresence>(applicationId, settings.artworkKey, start);
+                const auto appId = useGameProfile ? gtaCatalogAppId : leonidaCordAppId;
+                const auto artwork = useGameProfile ? std::string{} : settings.artworkKey;
+                presence = std::make_unique<DiscordPresence>(appId, artwork, settings.timer ? start : 0);
             }
-            pending = presence->publish(gameplayDetails(activity));
-            sentActivity = activity;
+            pending = presence->publish(gameplayText.details, gameplayText.state);
+            sentText = gameplayText;
             nextDetailsUpdate = now + detailsUpdateInterval;
             nextAction = now + publishTimeout;
         }
@@ -305,7 +266,7 @@ void followSession(const Runner& runner, const Settings& settings, std::ostream&
 }
 
 int managePresence(const Runner& runner, const std::filesystem::path& directory, std::ostream& log) {
-    const auto mutexName = L"Local\\LeonidaCord-" + std::to_wstring(applicationId);
+    const auto mutexName = L"Local\\LeonidaCord-" + std::to_wstring(leonidaCordAppId);
     WinHandle instance(CreateMutexW(nullptr, FALSE, mutexName.c_str()));
     const auto mutexError = GetLastError();
     if (!instance || mutexError == ERROR_ALREADY_EXISTS) {
@@ -313,17 +274,25 @@ int managePresence(const Runner& runner, const std::filesystem::path& directory,
         return instance ? 0 : 1;
     }
 
-    const auto settings = readSettings(directory, log);
-    record(log, std::format("Discord image: {}.", settings.artworkKey));
+    std::ostringstream warnings;
+    const auto settings = leonidacord::readPresenceSettings(directory / "leonidacord.ini", warnings);
+    std::istringstream messages(warnings.str());
+    for (std::string message; std::getline(messages, message);) {
+        record(log, message);
+    }
+    const auto artwork = settings.gameProfile ? "catalog default"
+        : settings.artworkKey.empty() ? "off" : settings.artworkKey;
+    record(log, std::format("Discord image: {}.", artwork));
     followSession(runner, settings, log);
     return 0;
 }
 
-int runLarp(wchar_t** argv, std::ostream& log) {
+int runLarp(wchar_t** argv, bool nativeIdentity, std::ostream& log) {
     std::uint64_t launcherId = 0;
-    std::uint64_t launcherCreated = 0;
-    if (!parsePositiveInteger(argv[1], launcherId) || launcherId > std::numeric_limits<DWORD>::max() ||
-        !parsePositiveInteger(argv[2], launcherCreated) || launcherCreated < unixEpochFileTime) {
+    std::uint64_t expectedCreation = 0;
+    if (!parsePositiveInteger(argv[nativeIdentity ? 2 : 1], launcherId) ||
+        launcherId > std::numeric_limits<DWORD>::max() ||
+        (!nativeIdentity && (!parsePositiveInteger(argv[2], expectedCreation) || expectedCreation < unixEpochFileTime))) {
         record(log, "Invalid launcher process identity.");
         return 2;
     }
@@ -338,7 +307,9 @@ int runLarp(wchar_t** argv, std::ostream& log) {
 
     const auto parentId = static_cast<DWORD>(launcherId);
     WinHandle launcher(OpenProcess(processAccess, FALSE, parentId));
-    if (!launcher || creationTime(launcher.get()) != launcherCreated) {
+    const auto launcherCreated = launcher ? creationTime(launcher.get()) : 0;
+    if (launcherCreated < unixEpochFileTime ||
+        (nativeIdentity ? launcherCreated > creationTime(GetCurrentProcess()) : launcherCreated != expectedCreation)) {
         record(log, "The original Larp launcher process is unavailable.");
         return 1;
     }
@@ -397,7 +368,8 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     const auto directory = std::filesystem::path(argv.get()[0]).parent_path();
     std::ofstream log(directory / "LeonidaCord.log", std::ios::app);
     try {
-        return vodka ? runVodka(argv.get(), log) : runLarp(argv.get(), log);
+        const bool nativeLarp = std::wstring_view(argv.get()[1]) == L"--larp";
+        return vodka ? runVodka(argv.get(), log) : runLarp(argv.get(), nativeLarp, log);
     } catch (const std::exception& error) {
         record(log, std::format("Presence stopped: {}", error.what()));
         return 1;

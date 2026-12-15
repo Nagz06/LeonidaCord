@@ -36,11 +36,11 @@ jobs:
             throw "Tag $env:GITHUB_REF_NAME does not match installer version $expected."
           }
 
-      - name: Check out VISE 0.4.0 SDK headers
+      - name: Check out VISE 0.6.0 SDK headers
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
           repository: letilav0/VISE
-          ref: 2f4381534b6f142341bb7283e406e90b96cc3905 # v0.4.0
+          ref: v0.6.0
           path: dependencies/vise
           sparse-checkout: sdk/include
           persist-credentials: false

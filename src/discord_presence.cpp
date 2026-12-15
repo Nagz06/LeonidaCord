@@ -16,6 +16,7 @@ enum Opcode : std::uint32_t { Handshake = 0, Frame = 1, Close = 2, Ping = 3, Pon
 
 constexpr char gameName[] = "Grand Theft Auto VI";
 constexpr std::size_t headerSize = 8;
+constexpr std::size_t maxFrameSize = 1024 * 1024;
 
 std::string escape(std::string_view text) {
     std::string escaped;
@@ -36,16 +37,6 @@ std::string escape(std::string_view text) {
 std::string_view limitActivityText(std::string_view text) {
     constexpr std::size_t maxBytes = 128;
     const auto continuation = [](char byte) { return (static_cast<unsigned char>(byte) & 0xC0) == 0x80; };
-    if (text.empty()) {
-        return {};
-    }
-    std::size_t next = 1;
-    while (next < text.size() && continuation(text[next])) {
-        ++next;
-    }
-    if (next == text.size()) {
-        return {};
-    }
     if (text.size() <= maxBytes) {
         return text;
     }
@@ -120,6 +111,10 @@ void DiscordPresence::poll() {
     }
 
     if (available > 0) {
+        if (received_.size() + available > maxFrameSize + headerSize) {
+            fail("Discord sent an oversized RPC frame.");
+            return;
+        }
         const auto offset = received_.size();
         received_.resize(offset + available);
         DWORD read = 0;
@@ -135,6 +130,10 @@ void DiscordPresence::poll() {
         std::uint32_t length = 0;
         std::memcpy(&opcode, received_.data(), sizeof(opcode));
         std::memcpy(&length, received_.data() + sizeof(opcode), sizeof(length));
+        if (length > maxFrameSize) {
+            fail("Discord sent an oversized RPC frame.");
+            return;
+        }
         if (received_.size() - headerSize < length) {
             break;
         }
@@ -150,7 +149,7 @@ void DiscordPresence::clear() {
         return;
     }
 
-    send(Frame, std::format(R"({{"cmd":"SET_ACTIVITY","args":{{"pid":{}}},"nonce":"{}"}})",
+    send(Frame, std::format(R"({{"cmd":"SET_ACTIVITY","args":{{"pid":{},"activity":null}},"nonce":"{}"}})",
                             GetCurrentProcessId(), ++sequence_));
 }
 

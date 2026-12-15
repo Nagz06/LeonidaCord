@@ -19,6 +19,12 @@ struct PresenceSettings {
     bool showWanted;
     bool showCharacter;
     bool showSpeed;
+    bool showTime;
+    bool showWeather;
+    bool showVehicle;
+    bool showWeapon;
+    bool showMission;
+    bool showPursuers;
     bool metricSpeed;
     int speedMinimum;
     int speedStep;
@@ -29,6 +35,8 @@ struct PresenceSettings {
     std::string cruisingLabel;
     std::string wantedLabel;
     std::string wantedSingularLabel;
+    std::string missionLabel;
+    std::string pursuersLabel;
     std::string characterLabel;
     std::array<std::string, static_cast<unsigned>(GameplayState::Count)> movementLabels;
     std::array<std::string, static_cast<unsigned>(Region::Count)> locations;

@@ -9,8 +9,8 @@ Edit `leonidacord.ini` beside LarpCity's `options.ini` or beside `vodka.exe`. Sa
 | `image` | `cover` by default, `cover2` for the alternate image, or `off` to hide the artwork. |
 | `game_profile` | `off` by default. Set to `on` to try the GTA VI catalog ID for Discord's built-in Game Profile. |
 | `timer` | `on` by default. Set to `off` to hide elapsed time. |
-| `text` | `off` by default. Set to `on` to share gameplay with the optional [VISE add-on](VISE.md). |
-| `show_location`, `show_wanted`, `show_character`, `show_speed` | Each defaults to `on` when gameplay text is enabled. Set any to `off` to hide that information. |
+| `text` | `on` in the supplied example and new setup INI. Set to `off` to hide gameplay details. Requires the [VISE add-on and runtime](VISE.md). |
+| `show_location`, `show_wanted`, `show_character`, `show_speed`, `show_time`, `show_weather`, `show_vehicle`, `show_weapon`, `show_mission`, `show_pursuers` | Each defaults to `on` when gameplay text is enabled. Set any to `off` to hide that information. |
 | `speed_unit` | `mph` by default. Use `kmh` for km/h. |
 | `speed_min` | Minimum speed to display, in the chosen unit, before rounding. Whole numbers from 0 to 100. Defaults to 5. |
 | `speed_step` | Round to the nearest multiple in the chosen unit. Whole numbers from 1 to 25. Defaults to 5. |
@@ -19,18 +19,24 @@ Keys and values are case-sensitive. `;` and `#` start comments, including after 
 
 ## Customize the text
 
-By default, the two Discord fields can show **Cruising at 45 mph in Vice City** and **Wanted 3 stars | Playing as Lucia**. Change `details_format` and `state_format` to put fragments on either field. An empty field value hides that field.
+With the supplied settings, the two Discord fields can show **Cruising at 45 mph near [nearest POI]** and **Playing as Lucia | Fleeing · 3 stars | 14:45 | Sunny | Sultan | Pistol | On a mission | Pursued by 4 units**. Values depend on current gameplay and VISE data. Change `details_format` and `state_format` to put fragments on either field. An empty field value hides that field.
 
 | Token | What it inserts |
 | --- | --- |
 | `{activity}` | Movement or transition label, including vehicle speed when available. |
-| `{location}` | An approximate region phrase with a leading space. Use `{activity}{location}` to join them. |
+| `{location}` | The nearest named POI or a fallback region phrase with a leading space. Use `{activity}{location}` to join them. |
 | `{wanted}` | A wanted label when the player has one to six stars. |
 | `{character}` | A label for Jason or Lucia when the game identifies them. |
-| `{context}` | Wanted and protagonist labels, joined by `context_separator` when both are available. |
+| `{context}` | Available protagonist, wanted level, clock, weather, vehicle, weapon, mission, and pursuer labels joined by `context_separator`. |
 | `{speed}`, `{unit}` | The rounded vehicle speed number and `mph` or `km/h`. |
+| `{clock}` | In-game time as `HH:MM`. |
+| `{weather}` | Resolved in-game weather label. |
+| `{vehicle}` | Localized name of the occupied vehicle when the game returns one. |
+| `{weapon}` | Localized name of the equipped weapon when the game returns one. |
+| `{mission}` | Configurable mission status when VISE's story flow reports an active mission. |
+| `{pursuers}` | Number of police pursuers when the player has a wanted level. |
 
-Unavailable tokens expand to empty text. The supplied layout avoids leftover separators by putting the conditional join inside `{context}`. Use the example's `label_*`, `location_*`, and `speed_format` options to change the wording. A line needs at least two characters and is shortened if it exceeds 128 UTF-8 bytes.
+Unavailable tokens expand to empty text. `{context}` conditionally joins the available character, wanted, clock, weather, vehicle, weapon, mission, and pursuer values using `context_separator`. The supplied layout avoids leftover separators by putting that join inside `{context}`. Use the example's `label_*`, `location_*`, and `speed_format` options to change the wording. A line needs at least two characters and is shortened if it exceeds 128 UTF-8 bytes.
 
 For example, to show speed in km/h, keep the location and wanted level, and hide character identity:
 
@@ -44,7 +50,7 @@ state_format = {wanted}
 
 ## What Discord receives
 
-Discord receives the game title and any enabled artwork, timer, and formatted gameplay fields. Loading, cutscenes, and incapacitation use generic labels. The VISE add-on uses world coordinates to choose an approximate region within the runner. Discord receives only the resulting region wording you enable. Discord's activity sharing settings control who can see your activity. [Gameplay text](VISE.md) · [Discord IPC](how-it-works.md#discord-ipc)
+Discord receives the game title and any enabled artwork, timer, and formatted gameplay fields. Loading, cutscenes, and incapacitation use generic labels. The VISE add-on sends the nearest named catalog point when available, falling back to an approximate region. It sends a place name, not raw player coordinates. Discord's activity sharing settings control who can see your activity. [Gameplay text](VISE.md) · [Discord IPC](how-it-works.md#discord-ipc)
 
 ## Where the artwork comes from
 

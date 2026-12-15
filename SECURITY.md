@@ -4,7 +4,7 @@ Use private reporting for issues that could make setup modify files outside the 
 
 ## Report a vulnerability
 
-Choose **Report a vulnerability** on the repository's [Security advisories page](https://github.com/itzdaimy/LeonidaCord/security/advisories). If private reporting is unavailable, open a GitHub issue asking how to reach the maintainer privately and keep the vulnerability details out of the issue.
+Choose **Report a vulnerability** on the repository's [Security advisories page](https://github.com/Nagz06/LeonidaCord/security/advisories). If private reporting is unavailable, open a GitHub issue asking how to reach the maintainer privately and keep the vulnerability details out of the issue.
 
 Include the affected release or commit, the component involved, the impact, and the conditions needed for the issue to occur. Remove personal data and use a disposable setup or synthetic files where possible.
 

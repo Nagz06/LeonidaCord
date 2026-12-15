@@ -4,6 +4,9 @@
 
 #include <charconv>
 #include <cmath>
+#include <algorithm>
+#include <cstring>
+#include <format>
 #include <fstream>
 #include <initializer_list>
 #include <iterator>
@@ -170,6 +173,12 @@ PresenceSettings readPresenceSettings(const std::filesystem::path& path, std::os
         .showWanted = toggle("show_wanted", true),
         .showCharacter = toggle("show_character", true),
         .showSpeed = toggle("show_speed", true),
+        .showTime = toggle("show_time", true),
+        .showWeather = toggle("show_weather", true),
+        .showVehicle = toggle("show_vehicle", true),
+        .showWeapon = toggle("show_weapon", true),
+        .showMission = toggle("show_mission", true),
+        .showPursuers = toggle("show_pursuers", true),
         .metricSpeed = unit == "kmh",
         .speedMinimum = number("speed_min", 5, 0, 100),
         .speedStep = number("speed_step", 5, 1, 25),
@@ -178,8 +187,10 @@ PresenceSettings readPresenceSettings(const std::filesystem::path& path, std::os
         .contextSeparator = std::string(setting("context_separator", "|")),
         .speedFormat = std::string(setting("speed_format", "{activity} at {speed} {unit}")),
         .cruisingLabel = std::string(setting("label_cruising", "Cruising")),
-        .wantedLabel = std::string(setting("label_wanted", "Wanted {stars} stars")),
-        .wantedSingularLabel = std::string(setting("label_wanted_one", "Wanted {stars} star")),
+        .wantedLabel = std::string(setting("label_wanted", "Wanted · {stars} stars")),
+        .wantedSingularLabel = std::string(setting("label_wanted_one", "Wanted · {stars} star")),
+        .missionLabel = std::string(setting("label_mission", "On a mission")),
+        .pursuersLabel = std::string(setting("label_pursuers", "Pursued by {count} units")),
         .characterLabel = std::string(setting("label_character", "Playing as {character}")),
     };
     for (std::size_t i = 1; i < movementDefaults.size(); ++i) {
@@ -206,6 +217,15 @@ GameplayText formatGameplay(const GameplayActivity& activity, const PresenceSett
     std::string wanted;
     std::string character;
     std::string speed;
+    std::string clock;
+    std::string weather;
+    std::string vehicle;
+    std::string weapon;
+    std::string mission;
+    std::string pursuers;
+    const auto text = [](const auto& buffer) {
+        return std::string(buffer.begin(), std::find(buffer.begin(), buffer.end(), '\0'));
+    };
     const auto unit = settings.metricSpeed ? "km/h" : "mph";
 
     if (!transition) {
@@ -225,7 +245,10 @@ GameplayText formatGameplay(const GameplayActivity& activity, const PresenceSett
                 }
             }
         }
-        if (settings.showLocation && region < settings.locations.size() && !settings.locations[region].empty()) {
+        const auto place = text(activity.locationName);
+        if (settings.showLocation && !place.empty()) {
+            location = " near " + place;
+        } else if (settings.showLocation && region < settings.locations.size() && !settings.locations[region].empty()) {
             location = " " + settings.locations[region];
         }
         if (settings.showWanted && activity.wantedStars > 0 && activity.wantedStars <= 6) {
@@ -240,22 +263,43 @@ GameplayText formatGameplay(const GameplayActivity& activity, const PresenceSett
                 character = substitute(settings.characterLabel, {{"{character}", identity}});
             }
         }
+        if (settings.showTime && activity.minuteOfDay < 24 * 60) {
+            clock = std::format("{:02}:{:02}", activity.minuteOfDay / 60, activity.minuteOfDay % 60);
+        }
+        if (settings.showWeather) weather = text(activity.weatherName);
+        if (settings.showVehicle) vehicle = text(activity.vehicleName);
+        if (settings.showWeapon) weapon = text(activity.weaponName);
+        if (settings.showMission && activity.missionActive) mission = settings.missionLabel;
+        if (settings.showPursuers && activity.wantedStars > 0 && activity.policePursuers != UINT_MAX &&
+            activity.policePursuers > 0) {
+            pursuers = substitute(settings.pursuersLabel, {{"{count}", std::to_string(activity.policePursuers)}});
+        }
     }
 
-    if (label.empty() && location.empty() && wanted.empty() && character.empty() && speed.empty()) {
+    if (label.empty() && location.empty() && wanted.empty() && character.empty() && speed.empty() &&
+        clock.empty() && weather.empty() && vehicle.empty() && weapon.empty() && mission.empty() && pursuers.empty()) {
         return {};
     }
-    std::string context = wanted;
-    if (!character.empty()) {
-        if (!context.empty()) {
-            context += settings.contextSeparator.empty() ? " " : " " + settings.contextSeparator + " ";
-        }
-        context += character;
-    }
+    std::string context;
+    const auto appendContext = [&](const std::string& value) {
+        if (value.empty()) return;
+        if (!context.empty()) context += settings.contextSeparator.empty() ? " " : " " + settings.contextSeparator + " ";
+        context += value;
+    };
+    appendContext(character);
+    appendContext(wanted);
+    appendContext(clock);
+    appendContext(weather);
+    appendContext(vehicle);
+    appendContext(weapon);
+    appendContext(mission);
+    appendContext(pursuers);
     const auto render = [&](std::string_view format) {
         return substitute(format, {{"{activity}", label}, {"{location}", location}, {"{wanted}", wanted},
                                    {"{character}", character}, {"{context}", context}, {"{speed}", speed},
-                                   {"{unit}", speed.empty() ? "" : unit}});
+                                   {"{unit}", speed.empty() ? "" : unit}, {"{clock}", clock},
+                                   {"{weather}", weather}, {"{vehicle}", vehicle}, {"{weapon}", weapon},
+                                   {"{mission}", mission}, {"{pursuers}", pursuers}});
     };
     return {render(settings.detailsFormat), render(settings.stateFormat)};
 }

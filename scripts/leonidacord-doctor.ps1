@@ -20,7 +20,7 @@ if ($null -ne $install) {
 if (-not $AppDirectory) { $AppDirectory = Join-Path $env:LOCALAPPDATA 'Programs\LeonidaCord' }
 $integrationTool = Join-Path $AppDirectory 'manage-hook.ps1'
 $testTool = Join-Path $AppDirectory 'LeonidaCordPresence.exe'
-$issueUrl = 'https://github.com/itzdaimy/LeonidaCord/issues/new/choose'
+$issueUrl = 'https://github.com/Nagz06/LeonidaCord/issues/new/choose'
 $discordTest = 'Not run.'
 
 function Check([string]$Status, [string]$Name, [string]$Detail) {

@@ -2,12 +2,16 @@
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
+Maintained by **Nagz** (`@Nagz06`). This is a community fork of [Daimy's LeonidaCord](https://github.com/itzdaimy/LeonidaCord).
+
 LeonidaCord shows Grand Theft Auto VI on your Discord profile when you play through LarpCity or Vodka on Windows. Set it up once, then use your usual launcher. Discord shows the game title, artwork, and how long you've been playing.
 
 - Starts in the background and clears its activity when the game closes.
 - Restores the same session timer if you restart Discord while playing.
 - Lets you switch between two images in `leonidacord.ini`.
-- Can show an extra line such as **Driving in Vice City** on LarpCity and Vodka with the optional VISE add-on.
+- With the optional VISE add-on, can show movement, nearest named point of interest, Jason or Lucia, wanted stars and pursuing police units, in-game time and weather, vehicle, weapon, and a generic active-mission status.
+
+For example, the card can show **On foot near [nearest POI]** and **Playing as Jason | 14:45**. When the related data is available, the state can also include weather, weapon, wanted stars, police pursuers, vehicle, and mission status. These extra fields are conditional; gang attacks and heists are not identified separately.
 
 ## Discord preview
 
@@ -20,17 +24,17 @@ LeonidaCord shows Grand Theft Auto VI on your Discord profile when you play thro
 
 - Windows x64 and the Discord desktop app.
 - A working [LarpCity](https://github.com/larpcity/larp/releases) or [Vodka](https://github.com/skuza-oss/vodka/releases) installation. The LarpCity integration uses the stock `series-x.cmd` and `series-s.cmd` launchers. The Vodka integration uses the native mod loader in **v0.7.0**.
-- For gameplay text, use the bundled setup with VISE and GTA VI **1.0.2.1**. See [VISE compatibility](documentation/VISE.md#build-and-compatibility) for tested versions.
+- For gameplay text, install the VISE **0.6.0** runtime for GTA VI **1.0.2.1**, then run the bundled LeonidaCord setup. The setup includes LeonidaCord's VISE add-on; it does not install VISE itself. See [VISE compatibility](documentation/VISE.md#build-and-compatibility).
 
 ## Install
 
-1. Get a setup from [Releases](https://github.com/itzdaimy/LeonidaCord/releases) when one is available, or [build it yourself](documentation/building-and-testing.md).
+1. Get a setup from [Nagz's releases](https://github.com/Nagz06/LeonidaCord/releases) when one is available, or [build it yourself](documentation/building-and-testing.md).
 2. Close GTA VI and run setup. Select **Larp**, **Vodka**, or both. For Larp, choose the folder with `series-x.cmd` and `series-s.cmd`. For Vodka, choose the folder with `vodka.exe` and `vodka-launcher.exe`.
 3. Open Discord and launch GTA VI as usual. In Vodka, leave native mods enabled and click **Play**. Make sure Discord's activity sharing is enabled if you want others to see your card.
 
 | Setup | What it installs |
 | --- | --- |
-| `LeonidaCord-Setup.exe` | Rich Presence for both launchers, with the optional VISE gameplay add-on. |
+| `LeonidaCord-Setup.exe` | Rich Presence for both launchers, with LeonidaCord's VISE add-on. Install the VISE runtime separately for gameplay text. |
 | `LeonidaCord-Basic-Setup.exe` | Rich Presence with the game title, artwork, and elapsed time. |
 
 ## Settings
@@ -42,11 +46,11 @@ Edit `leonidacord.ini` in the launcher folder you selected in Setup. Save the fi
 image = cover
 ; image = cover2
 
-; Optional gameplay text
-text = off
+; Gameplay text (requires the VISE runtime and LeonidaCord add-on)
+text = on
 ```
 
-Set `image = cover2` for the alternate artwork. Set `text = on` to share movement, vehicle speed, wanted stars, and the active protagonist when VISE provides gameplay data. The INI example explains how to change the units, wording, layout, and which details you share. [Configuration](documentation/configuration.md) · [Full INI example](installer/leonidacord.example.ini)
+Set `image = cover2` for the alternate artwork. Gameplay text is on in the supplied example. The RPC can share movement, speed, Jason or Lucia, wanted stars and pursuing police units, in-game time and weather, vehicle and weapon names, the nearest named VISE point of interest, and a generic active-mission status. Some fields appear only when the game and VISE provide them. Existing INI files keep their current `text` choice. Set `text = off` to hide gameplay details. [Configuration](documentation/configuration.md) · [Full INI example](installer/leonidacord.example.ini)
 
 ## Update or uninstall
 
@@ -71,7 +75,7 @@ An SDK-free build produces the companion and a standalone Discord test tool. Pas
 | [How it works](documentation/how-it-works.md) | LarpCity and Vodka startup, session detection, and Discord IPC |
 | [Configuration](documentation/configuration.md) | Artwork, gameplay text, and what the activity shares |
 | [Installer and uninstall](documentation/installer.md) | File locations, updates, folder moves, and cleanup |
-| [Gameplay text with VISE](documentation/VISE.md) | The optional add-on, compatibility, and movement and region detection |
+| [Gameplay text with VISE](documentation/VISE.md) | The optional add-on, detailed fields, compatibility, and limitations |
 | [Building and testing](documentation/building-and-testing.md) | Build variants, the Discord test tool, and release checks |
 | [Troubleshooting](documentation/troubleshooting.md) | Missing presence, artwork, gameplay text, and setup errors |
 | [Changelog](CHANGELOG.md) | Changes by version |

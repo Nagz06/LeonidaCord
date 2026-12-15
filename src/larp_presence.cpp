@@ -25,6 +25,7 @@ using namespace std::chrono_literals;
 using Clock = std::chrono::steady_clock;
 using leonidacord::DiscordPresence;
 using leonidacord::GameplayActivity;
+using leonidacord::GameplaySnapshot;
 using leonidacord::GameplayText;
 using leonidacord::GameplayVersion;
 using leonidacord::PresenceSettings;
@@ -65,13 +66,16 @@ struct Runner {
 
 struct UnmapGameplay {
     void operator()(LONG64* view) const { UnmapViewOfFile(view); }
+    void operator()(GameplaySnapshot* view) const { UnmapViewOfFile(view); }
 };
 
 using GameplayView = std::unique_ptr<LONG64, UnmapGameplay>;
+using RichGameplayView = std::unique_ptr<GameplaySnapshot, UnmapGameplay>;
 
 struct GameplayMapping {
     WinHandle handle;
     GameplayView sample;
+    RichGameplayView richSample;
 };
 
 void record(std::ostream& log, std::string_view message) {
@@ -157,14 +161,19 @@ std::optional<Runner> waitForRunner(HANDLE launcher, DWORD launcherId,
 GameplayMapping createGameplayMapping(DWORD pid, GameplayVersion version) {
     wchar_t name[64];
     leonidacord::gameplayMappingName(name, pid, version);
-    const auto handle = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, sizeof(LONG64), name);
+    const DWORD bytes = static_cast<DWORD>(version == GameplayVersion::Rich ? sizeof(GameplaySnapshot) : sizeof(LONG64));
+    const auto handle = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, bytes, name);
     const auto error = GetLastError();
     WinHandle mapping(handle);
     if (!mapping || error == ERROR_ALREADY_EXISTS) {
         return {};
     }
-    GameplayView sample(static_cast<LONG64*>(MapViewOfFile(handle, FILE_MAP_WRITE, 0, 0, sizeof(LONG64))));
-    return {std::move(mapping), std::move(sample)};
+    if (version == GameplayVersion::Rich) {
+        RichGameplayView sample(static_cast<GameplaySnapshot*>(MapViewOfFile(handle, FILE_MAP_WRITE, 0, 0, bytes)));
+        return {std::move(mapping), {}, std::move(sample)};
+    }
+    GameplayView sample(static_cast<LONG64*>(MapViewOfFile(handle, FILE_MAP_WRITE, 0, 0, bytes)));
+    return {std::move(mapping), std::move(sample), {}};
 }
 
 void followSession(const Runner& runner, const PresenceSettings& settings, std::ostream& log) {
@@ -176,8 +185,10 @@ void followSession(const Runner& runner, const PresenceSettings& settings, std::
     }
 
     GameplayMapping gameplay;
+    GameplayMapping richGameplay;
     GameplayMapping legacyGameplay;
     if (settings.gameplayText) {
+        richGameplay = createGameplayMapping(runner.pid, GameplayVersion::Rich);
         gameplay = createGameplayMapping(runner.pid, GameplayVersion::Current);
         legacyGameplay = createGameplayMapping(runner.pid, GameplayVersion::Legacy);
     }
@@ -225,7 +236,8 @@ void followSession(const Runner& runner, const PresenceSettings& settings, std::
             pending.reset();
         }
 
-        auto sample = leonidacord::readGameplay(gameplay.sample.get(), GameplayVersion::Current);
+        auto sample = leonidacord::readGameplay(richGameplay.richSample.get());
+        if (!sample) sample = leonidacord::readGameplay(gameplay.sample.get(), GameplayVersion::Current);
         if (!sample) {
             sample = leonidacord::readGameplay(legacyGameplay.sample.get(), GameplayVersion::Legacy);
         }

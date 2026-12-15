@@ -65,8 +65,8 @@ Use a disposable LarpCity installation for setup tests. Record the LeonidaCord b
 
 ## Package a release
 
-The [Build workflow](../.github/workflows/build.yml) runs on pushes to `main`, pull requests, and manual runs. It builds both Windows x64 installers and uploads them together as the `LeonidaCord-Windows-x64` artifact. The bundled build uses the SDK headers pinned to the official VISE v0.4.0 release commit. [VISE v0.4.0](https://github.com/letilav0/VISE/releases/tag/v0.4.0)
+The [Build workflow](../.github/workflows/build.yml) runs on pushes to `main`, pull requests, and manual runs. It builds both Windows x64 installers and uploads them together as the `LeonidaCord-Windows-x64` artifact. The bundled build uses the SDK headers from [VISE v0.6.0](https://github.com/letilav0/VISE/releases/tag/v0.6.0).
 
-Set `AppVersion` in [`installer/LeonidaCord.iss`](../installer/LeonidaCord.iss) and run the applicable manual checks before tagging. Give the release a matching level-two heading in [`CHANGELOG.md`](../CHANGELOG.md), such as `## v1.0.4 (2026-12-13)`, and push the matching tag `v1.0.4`. The [Release workflow](../.github/workflows/release.yml) reads that section from the tagged commit and attaches both installers to the GitHub release.
+Set `AppVersion` in [`installer/LeonidaCord.iss`](../installer/LeonidaCord.iss) and run the applicable manual checks before tagging. Give the release a matching level-two heading in [`CHANGELOG.md`](../CHANGELOG.md), such as `## v1.0.7 (2026-12-15)`, and push the matching tag `v1.0.7`. The [Release workflow](../.github/workflows/release.yml) reads that section from the tagged commit and attaches both installers to the GitHub release.
 
 Both installers include the project's MIT license and third-party notices. The bundled installer also includes the [VISE notice](VISE.md#attribution) in its installed guide.

@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.0.7 (2026-12-15)
+
+- Added a version 4 fixed-layout shared-memory snapshot for bounded text fields while preserving version 2 and legacy add-on compatibility.
+- Added in-game clock, resolved weather, catalogued vehicle and weapon names, nearest named VISE point of interest, and police pursuer count during active wanted levels.
+- Added VISE's generic active story-mission signal when the host exposes it.
+- Kept Jason/Lucia, wanted level, movement, speed, and the five-region fallback; added INI switches and format tokens for the rich fields.
+- Updated the VISE and configuration guides for the new fields and transport format.
+
 ## v1.0.6 (2026-12-14)
 
 - Expanded optional VISE presence on LarpCity and Vodka with wanted levels up to six stars, Jason and Lucia, and vehicle speed in mph or km/h.

@@ -6,7 +6,7 @@ Double-click `bin\leonidacord-doctor.exe` inside the LarpCity folder you selecte
 
 - **Test Discord** publishes a test card for eight seconds and then clears it. Close GTA VI before running the test.
 - **Repair** restores the companion and managed startup block, adds missing default settings, and restores the add-on if your installed setup includes it. It keeps existing INI choices, personal hook code, and unrelated plugins. Close GTA VI first. Use setup to move LeonidaCord to a different LarpCity folder.
-- **Create report ZIP** saves a local ZIP and prints the path and the GitHub issue link. It includes check results and recognized companion events. Review it, describe what happened, and attach it to a [GitHub issue](https://github.com/itzdaimy/LeonidaCord/issues/new/choose).
+- **Create report ZIP** saves a local ZIP and prints the path and the GitHub issue link. It includes check results and recognized companion events. Review it, describe what happened, and attach it to a [GitHub issue](https://github.com/Nagz06/LeonidaCord/issues/new/choose).
 
 ## Common symptoms
 

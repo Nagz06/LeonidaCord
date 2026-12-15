@@ -4,11 +4,11 @@ LeonidaCord follows a LarpCity session and publishes it to Discord. Start with [
 
 ## Report a bug
 
-Run `bin\leonidacord-doctor.exe` in your LarpCity folder and choose **Create report ZIP**. Review the report and attach it to a [GitHub issue](https://github.com/itzdaimy/LeonidaCord/issues/new/choose). Include the following details if they are available.
+Run `bin\leonidacord-doctor.exe` in your LarpCity folder and choose **Create report ZIP**. Review the report and attach it to a [GitHub issue](https://github.com/Nagz06/LeonidaCord/issues/new/choose). Include the following details if they are available.
 
 - LeonidaCord version or commit, plus the setup filename you used
-- Windows version and LarpCity build from the first line of `BUILD.txt`
-- GTA VI build and launcher profile, Series X or Series S
+- Windows version and launcher version (LarpCity build or Vodka version)
+- GTA VI build and launcher profile, such as Series X, Series S, or Vodka
 - VISE version if installed, and the `image` and `text` settings if relevant
 - Steps to reproduce, what you expected, and what happened
 - A short excerpt from the companion or setup log if it shows the failure. See [Troubleshooting](documentation/troubleshooting.md#where-to-find-logs).
@@ -27,5 +27,5 @@ Remove personal paths, account details, saves, and game files before posting. Fo
 - Keep the base companion usable with stock LarpCity and the build usable without VISE.
 - Use LarpCity's `user.ps1` hook. Keep startup failure handling local to the companion so LarpCity can continue launching the game.
 - Preserve the runner's original start timestamp across Discord reconnects and activity updates.
-- Keep gameplay text opt-in. The add-on should read gameplay through VISE's SDK and send only a movement and an approximate region to the companion.
+- Keep gameplay text opt-in. Read gameplay through VISE's SDK, share only the fields documented in the configuration guide, and never send raw coordinates or process-local pointers in the snapshot.
 - Preserve user-authored launcher settings, configuration, and unrelated plugins on repair and uninstall.

@@ -19,7 +19,7 @@ Setup installs LeonidaCord for the current Windows user. Select **Larp**, **Vodk
 | `<LarpCity>\bin\plugins\LeonidaCordVise.asi` | Optional add-on installed by bundled setup, even on stock LarpCity |
 | `<Vodka>\mods\LeonidaCordVodka.dll` | Native mod that starts the companion when you press Play |
 | `<Vodka>\mods\LeonidaCordVodka.ini` | Setup-managed location of the companion |
-| `<Vodka>\plugins\LeonidaCordVise.asi` | Optional gameplay add-on for VISE, installed by bundled setup |
+| `<Vodka>\plugins\LeonidaCordVise.asi` | LeonidaCord's gameplay add-on, installed by bundled setup; the VISE runtime is installed separately |
 | `<Vodka>\leonidacord.ini` | Artwork and gameplay text settings |
 
 Setup uses LarpCity's `user.ps1` hook. The stock launchers, LarpCity's `options.ini`, game archives, saves, and shader cache are outside the installer's managed files.

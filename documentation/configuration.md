@@ -1,6 +1,6 @@
 # Configuration
 
-Edit `leonidacord.ini` beside LarpCity's `options.ini` or beside `vodka.exe`. Save as UTF-8 and relaunch the game after editing. When you reinstall, Setup preserves the existing file and appends missing options with explanations under `LeonidaCord settings added by Setup`. Most added options are commented out so you can enable individual overrides. The full example is also in the LeonidaCord install folder as `leonidacord.example.ini`. [Full INI example](../installer/leonidacord.example.ini)
+Edit `leonidacord.ini` beside `vodka.exe` in your Vodka installation folder. Save as UTF-8 and relaunch the game after editing. When you reinstall, Setup preserves the existing file and appends missing options with explanations under `LeonidaCord settings added by Setup`. The full example is also in the LeonidaCord install folder as `leonidacord.example.ini`. [Full INI example](../installer/leonidacord.example.ini)
 
 ## Common options
 
@@ -56,7 +56,7 @@ Discord receives the game title and any enabled artwork, timer, and formatted ga
 
 `cover` and `cover2` are artwork keys on LeonidaCord's Discord application (`1580938487501168728`). Discord resolves the selected key when it renders the card.
 
-A fork with its own artwork can register its own Discord application, upload the assets there, and update the application ID in [`src/larp_presence.cpp`](../src/larp_presence.cpp) and the companion mutex in [`installer/LeonidaCord.iss`](../installer/LeonidaCord.iss). Use an independent installer AppId and install directory if the fork needs to install alongside LeonidaCord. [Testing a custom asset key](building-and-testing.md#test-discord-without-the-game)
+A fork with its own artwork can register its own Discord application, upload the assets there, and update the application ID in [`src/vodka_presence.cpp`](../src/vodka_presence.cpp) and the companion mutex in [`installer/LeonidaCord.iss`](../installer/LeonidaCord.iss). Use an independent installer AppId and install directory if the fork needs to install alongside LeonidaCord. [Testing a custom asset key](building-and-testing.md#test-discord-without-the-game)
 
 ## Discord Game Profile
 

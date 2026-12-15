@@ -16,7 +16,7 @@ jobs:
     uses: ./.github/workflows/build.yml
 
   publish:
-    name: Publish both installers
+    name: Publish complete installer
     needs: build
     runs-on: windows-2025
     permissions:
@@ -41,19 +41,29 @@ jobs:
             throw "The changelog section for $env:GITHUB_REF_NAME is empty."
           }
 
-          $installers = @'
-          ## Which installer should I download?
+          $releaseDetails = @'
+          ## Included build
 
-          Both installers support LarpCity and Vodka on Windows x64.
+          `LeonidaCord-Setup.exe` is the single complete Windows x64 installer for Vodka. It includes the companion, Vodka mod, Doctor, and LeonidaCord's VISE add-on. Install the VISE **0.6.0** runtime separately for GTA VI **1.0.2.1**. New INI files enable gameplay text; existing INI choices are preserved.
 
-          | Installer | What it includes |
-          | --- | --- |
-          | `LeonidaCord-Basic-Setup.exe` | Discord Rich Presence with the game title, artwork, and elapsed time. Works without VISE. |
-          | `LeonidaCord-Setup.exe` | Everything in Basic, plus the LeonidaCord VISE add-on for detailed gameplay text such as the nearest point of interest, protagonist, time, weather, vehicle, and weapon. Install the VISE runtime separately. |
+          ## New gameplay details
 
-          To enable gameplay text with the bundled installer, install VISE **0.6.0** for GTA VI **1.0.2.1**. New settings enable `text = on`; existing INI files retain their choices.
+          The VISE add-on can provide Jason or Lucia, wanted stars and police pursuer count, movement and speed, in-game time, weather, current vehicle and weapon names, the nearest named point of interest, and a generic active-mission indicator. Fields appear when the game and VISE provide them. Gang attacks and heists are not identified separately.
+
+          ## Manual file placement
+
+          From `bin/build/Release`, copy `LeonidaCord.exe` and `LeonidaCordPresence.exe` into `%LOCALAPPDATA%\Programs\LeonidaCord\`. Copy `LeonidaCordVodka.dll` to `<Vodka>\mods\LeonidaCordVodka.dll` and create `<Vodka>\mods\LeonidaCordVodka.ini` with:
+
+          ```ini
+          [LeonidaCord]
+          Companion=C:\Users\YourName\AppData\Local\Programs\LeonidaCord\LeonidaCord.exe
+          ```
+
+          Replace `YourName` with your Windows account folder in the companion path. Copy `LeonidaCordVise.asi` to `<Vodka>\plugins\LeonidaCordVise.asi`, `leonidacord-doctor.exe` to `<Vodka>\bin\leonidacord-doctor.exe`, and copy `installer/leonidacord.example.ini` to `<Vodka>\leonidacord.ini`. Install VISE itself in the Vodka folder first; its runtime, profiles, and plugin loader are required for gameplay text.
+
+          `LeonidaCordDiscord.lib`, `LeonidaCordSettings.lib`, `LeonidaCordVise.lib`, and `LeonidaCordVise.exp` are linker outputs and are not runtime files.
           '@
-          Set-Content -LiteralPath release-notes.md -Value "$notes`n`n$installers" -Encoding utf8
+          Set-Content -LiteralPath release-notes.md -Value "$notes`n`n$releaseDetails" -Encoding utf8
 
       - name: Download installers from this run
         uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
@@ -66,7 +76,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create $env:GITHUB_REF_NAME `
-            release/LeonidaCord-Basic-Setup.exe `
             release/LeonidaCord-Setup.exe `
             --repo $env:GITHUB_REPOSITORY --verify-tag `
             --title "LeonidaCord $env:GITHUB_REF_NAME" --notes-file release-notes.md

@@ -1,11 +1,11 @@
 # Gameplay text with VISE
 
-The optional VISE add-on adds gameplay text to your Discord card on LarpCity and Vodka. A session can show **Cruising at 45 mph near [nearest POI]** alongside **Playing as Lucia | Fleeing · 3 stars | 14:45 | Sunny | Sultan | Pistol**. Values appear when available. [Configuration](configuration.md)
+The optional VISE add-on adds gameplay text to your Discord card when GTA VI runs through Vodka. A session can show **Cruising at 45 mph near [nearest POI]** alongside **Playing as Lucia | Fleeing · 3 stars | 14:45 | Sunny | Sultan | Pistol**. Values appear when available. [Configuration](configuration.md)
 
 ## Enable gameplay text
 
 1. Install VISE **0.6.0** for GTA VI **1.0.2.1** into the runner folder. VISE's runtime and profiles must be present; for Vodka, the runtime sits beside `vodka.exe` and plugins load from `plugins`. [VISE releases](https://github.com/letilav0/VISE/releases)
-2. Run `LeonidaCord-Setup.exe` and select your launcher folder. The bundled installer places `LeonidaCordVise.asi` in LarpCity's `bin\plugins` or Vodka's `plugins` folder. New INI files use `text = on`; existing INI files keep their current choice, so turn it on if it is currently off.
+2. Run `LeonidaCord-Setup.exe` and select the folder containing `vodka.exe`. The bundled installer places `LeonidaCordVise.asi` in Vodka's `plugins` folder. New INI files use `text = on`; existing INI files keep their current choice, so turn it on if it is currently off.
 3. Relaunch GTA VI and load into gameplay. In Vodka, leave native mods and `LeonidaCordVodka.dll` enabled so the mod can start the companion.
 
 Set `text = off` and relaunch GTA VI to hide gameplay fields. When VISE is absent or the sample expires, the card shows the title and any enabled artwork and timer. [Installer and uninstall](installer.md)
@@ -24,7 +24,7 @@ New builds use a version 4 fixed-layout shared-memory snapshot with a sequence c
 
 ## Build and compatibility
 
-Pass the VISE SDK to `build.bat` to compile the add-on. See [Building and testing](https://github.com/Nagz06/LeonidaCord/blob/main/documentation/building-and-testing.md#build-variants) for the paths and outputs.
+Pass the VISE SDK to `build.bat` to compile the add-on. See [Building](building-and-testing.md) for requirements and output paths.
 
 The add-on uses the VISE host ABI, script tick capability, and gameplay natives for GTA VI 1.0.2.1. When updating that combination, verify that VISE loads the plugin, movement states still match gameplay, and region boundaries still make sense.
 

@@ -49,12 +49,12 @@ int wmain(int argc, wchar_t** argv) {
     const auto length = GetModuleFileNameW(nullptr, executable.data(),
                                            static_cast<DWORD>(executable.size()));
     if (length == 0 || length >= executable.size()) {
-        return startupError("Could not find the doctor's Larp folder.");
+        return startupError("Could not find the doctor's Vodka folder.");
     }
     executable.resize(length);
-    const auto larpDirectory = std::filesystem::path(executable).parent_path().parent_path();
+    const auto vodkaDirectory = std::filesystem::path(executable).parent_path().parent_path();
     if (argc == 2 && std::wstring_view(argv[1]) == L"--settings") {
-        return printSettings(larpDirectory / "leonidacord.ini");
+        return printSettings(vodkaDirectory / "leonidacord.ini");
     }
 
     std::wstring systemDirectory(MAX_PATH, L'\0');
@@ -70,7 +70,7 @@ int wmain(int argc, wchar_t** argv) {
     if (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, doctorScript, -1, script.data(),
                            static_cast<int>(script.size())) == 0 ||
         !SetEnvironmentVariableW(L"LEONIDACORD_DOCTOR_SCRIPT", script.c_str()) ||
-        !SetEnvironmentVariableW(L"LEONIDACORD_DOCTOR_LARP", larpDirectory.c_str())) {
+        !SetEnvironmentVariableW(L"LEONIDACORD_DOCTOR_VODKA", vodkaDirectory.c_str())) {
         return startupError("Could not prepare LeonidaCord Doctor.");
     }
 

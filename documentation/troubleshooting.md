@@ -1,29 +1,14 @@
 # Troubleshooting
 
-## LeonidaCord Doctor
-
-Double-click `bin\leonidacord-doctor.exe` inside the LarpCity folder you selected in setup. Both installers include it. The doctor checks the launchers, startup hook, companion, settings, VISE files when relevant, and the local Discord connection. A recent Discord acknowledgement means Discord accepted the activity. Check your profile and Discord's activity sharing settings to see whether it is visible.
-
-- **Test Discord** publishes a test card for eight seconds and then clears it. Close GTA VI before running the test.
-- **Repair** restores the companion and managed startup block, adds missing default settings, and restores the add-on if your installed setup includes it. It keeps existing INI choices, personal hook code, and unrelated plugins. Close GTA VI first. Use setup to move LeonidaCord to a different LarpCity folder.
-- **Create report ZIP** saves a local ZIP and prints the path and the GitHub issue link. It includes check results and recognized companion events. Review it, describe what happened, and attach it to a [GitHub issue](https://github.com/Nagz06/LeonidaCord/issues/new/choose).
-
-## Common symptoms
+Run `<Vodka>\bin\leonidacord-doctor.exe` to check the Vodka integration, test the local Discord connection, repair managed files, or create a report ZIP for a GitHub issue.
 
 | Symptom | What to check |
 | --- | --- |
-| Setup asks for a different folder | Select the LarpCity folder with `series-x.cmd`, `series-s.cmd`, `bin\launch.ps1`, and `bin\larp.exe`. |
-| Setup says the launchers lack the expected hook | Try the stock LarpCity v1.3.1-rc.1 Windows NVIDIA launchers. Setup expects both profiles to use the `user.ps1` hook before starting the runner. |
-| No activity shows in Discord | Open the desktop app and check activity sharing. Start the game with `series-x.cmd` or `series-s.cmd` from the folder you selected in setup. The companion log shows whether it attached to the runner and whether Discord acknowledged the activity. |
-| The game opens, but there's no companion log | Confirm the LeonidaCord block is present in the selected folder's `user.ps1`. Close the game and rerun setup for that folder if the block is missing. |
-| The selected image did not apply | Check that you edited the selected LarpCity folder's `leonidacord.ini`. Leave one active `image` line and relaunch LarpCity. Valid keys are `cover` and `cover2`. |
-| `text` is missing from an older INI | Rerun bundled setup with the same launcher folder selected. It appends the missing setting and keeps existing choices. |
-| The gameplay add-on is missing | Run `LeonidaCord-Setup.exe` to install the add-on. `LeonidaCord-Basic-Setup.exe` provides the base companion. |
-| Base presence works but the gameplay line is missing | Check for `LeonidaCordVise.asi` in LarpCity's `bin\plugins` or Vodka's `plugins`, a working VISE install, and `text = on`. Relaunch and load into gameplay. See [Gameplay text with VISE](VISE.md). |
-| Setup cannot update `user.ps1` or another integration file | Close GTA VI, close any editor holding the file open, and read the first error in the setup log. For a syntax error in a custom hook, correct that script and rerun setup. |
+| No activity appears | Open Discord desktop and enable activity sharing. Launch GTA VI with Vodka and confirm LeonidaCord is enabled in Vodka Mods. |
+| Activity shows the game but no gameplay details | Check `text = on` in `<Vodka>\leonidacord.ini`. Confirm VISE is installed in that Vodka folder and `LeonidaCordVise.asi` is in `plugins`. Gameplay values depend on VISE and game build support. |
+| The Discord test fails | Open the Discord desktop app, close GTA VI and Vodka, then rerun the doctor test. |
+| The companion does not start | Confirm `LeonidaCordVodka.dll` is in `<Vodka>\mods` and `mods\LeonidaCordVodka.ini` points to the companion executable. |
+| Setup cannot update files | Close Vodka and GTA VI, then rerun the complete installer. Check the setup log for a file access error. |
+| Artwork is unexpected | Edit the `image` option in `<Vodka>\leonidacord.ini`; supported keys are `cover` and `cover2`. |
 
-## Where to find logs
-
-- The companion writes to `%LOCALAPPDATA%\Programs\LeonidaCord\LeonidaCord.log`. Look for **Attached to runner**, **Discord acknowledged Rich Presence**, or **Discord RPC unavailable**.
-- Inno Setup enables logging. Open `%TEMP%` and look for the setup log from the time of your install attempt. To choose a log file yourself, pass `/LOG="C:\path\to\LeonidaCord-Setup.log"` to setup.
-- Setup logs may contain full local paths. Share only relevant lines and remove personal information when filing an [issue](../CONTRIBUTING.md#report-a-bug).
+The doctor report contains setup checks and recent companion events. Review it before attaching it to an issue; it does not include game memory or personal files.

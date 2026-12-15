@@ -14,24 +14,24 @@ body:
   - type: input
     id: environment
     attributes:
-      label: Windows, LarpCity, and GTA VI versions
-      description: The first line of LarpCity's BUILD.txt identifies the runner build.
+      label: Windows, Vodka, and GTA VI versions
+      description: Include the Vodka release and GTA VI build when available.
     validations:
       required: true
   - type: dropdown
     id: profile
     attributes:
-      label: Launcher profile
+      label: Vodka setup area
       options:
-        - Series X
-        - Series S
-        - Both
+        - Vodka launcher
+        - Native mod
+        - VISE add-on
         - Setup or build only
   - type: input
     id: settings
     attributes:
       label: VISE version and LeonidaCord settings
-      placeholder: "Stock LarpCity, image = cover, text = off"
+      placeholder: "Vodka v0.7.0, image = cover, text = off"
   - type: textarea
     id: steps
     attributes:

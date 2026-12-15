@@ -1,31 +1,11 @@
-# Contributing to LeonidaCord
+# Contributing
 
-LeonidaCord follows a LarpCity session and publishes it to Discord. Start with [How it works](documentation/how-it-works.md) to find the code for the launcher, Discord connection, or optional VISE add-on.
+LeonidaCord tracks a GTA VI session launched through Vodka and publishes it to Discord. Start with [How it works](documentation/how-it-works.md) to find the companion, Vodka integration, and optional VISE add-on.
 
-## Report a bug
+For a bug report, run `<Vodka>\bin\leonidacord-doctor.exe`, choose **Create report ZIP**, review the archive, and attach it to a [GitHub issue](https://github.com/Nagz06/LeonidaCord/issues/new/choose). Include Windows, Vodka, GTA VI, VISE, and LeonidaCord versions when available.
 
-Run `bin\leonidacord-doctor.exe` in your LarpCity folder and choose **Create report ZIP**. Review the report and attach it to a [GitHub issue](https://github.com/Nagz06/LeonidaCord/issues/new/choose). Include the following details if they are available.
+## Development
 
-- LeonidaCord version or commit, plus the setup filename you used
-- Windows version and launcher version (LarpCity build or Vodka version)
-- GTA VI build and launcher profile, such as Series X, Series S, or Vodka
-- VISE version if installed, and the `image` and `text` settings if relevant
-- Steps to reproduce, what you expected, and what happened
-- A short excerpt from the companion or setup log if it shows the failure. See [Troubleshooting](documentation/troubleshooting.md#where-to-find-logs).
+Build the complete package using [Building LeonidaCord](documentation/building-and-testing.md). Test against a disposable Vodka installation. Before submitting a change, describe the user-visible result and the checks you ran.
 
-Remove personal paths, account details, saves, and game files before posting. For vulnerabilities, follow the [private reporting instructions](SECURITY.md).
-
-## Submit a change
-
-1. Build on Windows x64 with `build.bat`. Use the VISE SDK build as well if your change affects the add-on or bundled installer. See [Building and testing](documentation/building-and-testing.md).
-2. Run the relevant checks from the [manual checklist](documentation/building-and-testing.md#manual-checklist). Use a disposable LarpCity folder for setup testing.
-3. Update the README and any affected guide if the change alters how people install, configure, or diagnose LeonidaCord.
-4. Open a pull request against `main`. Describe the behavior you changed, what you verified, and which versions and profiles you tested.
-
-## Integration expectations
-
-- Keep the base companion usable with stock LarpCity and the build usable without VISE.
-- Use LarpCity's `user.ps1` hook. Keep startup failure handling local to the companion so LarpCity can continue launching the game.
-- Preserve the runner's original start timestamp across Discord reconnects and activity updates.
-- Keep gameplay text opt-in. Read gameplay through VISE's SDK, share only the fields documented in the configuration guide, and never send raw coordinates or process-local pointers in the snapshot.
-- Preserve user-authored launcher settings, configuration, and unrelated plugins on repair and uninstall.
+Keep the companion independent from VISE so base presence continues when gameplay sampling is unavailable. Use Vodka's native mod integration and keep startup failures contained to LeonidaCord.

@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build Windows x64 installers
+    name: Build complete Windows x64 installer
     runs-on: windows-2025
     steps:
       - name: Check out LeonidaCord
@@ -48,6 +48,9 @@ jobs:
       - name: Ensure Inno Setup 6 is available
         run: |
           $compilerPaths = @(
+            "$env:ProgramFiles\Inno Setup 7\ISCC.exe"
+            "${env:ProgramFiles(x86)}\Inno Setup 7\ISCC.exe"
+            "$env:LOCALAPPDATA\Programs\Inno Setup 7\ISCC.exe"
             "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
             "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe"
           )
@@ -62,27 +65,23 @@ jobs:
             throw 'Inno Setup 6 compiler was not found after installing it.'
           }
 
-      - name: Build basic installer
-        run: .\build.bat
-
-      - name: Build installer with the VISE add-on
+      - name: Build complete installer with VISE add-on
         run: .\build.bat (Join-Path $env:GITHUB_WORKSPACE 'dependencies/vise/sdk')
 
       - name: Check build outputs
         run: |
-          foreach ($file in @('bin/LeonidaCord-Basic-Setup.exe', 'bin/LeonidaCord-Setup.exe', 'bin/build/Release/LeonidaCordVise.asi')) {
+          foreach ($file in @('bin/LeonidaCord-Setup.exe', 'bin/build/Release/LeonidaCordVise.asi')) {
             if (-not (Test-Path -LiteralPath $file -PathType Leaf)) {
               throw "Missing build output: $file"
             }
           }
-          .\bin\build-basic\Release\LeonidaCordPresence.exe --help
+          .\bin\build\Release\LeonidaCordPresence.exe --help
 
       - name: Upload installers
         uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
         with:
           name: LeonidaCord-Windows-x64
           path: |
-            bin/LeonidaCord-Basic-Setup.exe
             bin/LeonidaCord-Setup.exe
           if-no-files-found: error
           overwrite: true

@@ -2,7 +2,6 @@
 #define NOMINMAX
 #include <windows.h>
 #include <shellapi.h>
-#include <tlhelp32.h>
 
 #include "discord_presence.h"
 #include "presence_settings.h"
@@ -36,7 +35,6 @@ constexpr std::uint64_t gtaCatalogAppId = 1445160676522856458;
 constexpr std::uint64_t unixEpochFileTime = 116444736000000000;
 constexpr std::uint64_t fileTimeTicksPerSecond = 10000000;
 constexpr DWORD processAccess = PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE;
-constexpr auto runnerStartupTimeout = 20s;
 constexpr auto publishTimeout = 10s;
 constexpr auto retryInterval = 5s;
 constexpr auto refreshInterval = 15s;
@@ -114,48 +112,6 @@ bool hasExpectedImage(HANDLE process, const std::filesystem::path& expected) {
     std::error_code error;
     const auto actual = std::filesystem::canonical(image, error);
     return !error && CompareStringOrdinal(actual.c_str(), -1, expected.c_str(), -1, TRUE) == CSTR_EQUAL;
-}
-
-std::optional<Runner> findRunner(DWORD launcherId, std::uint64_t launcherCreated,
-                                 const std::filesystem::path& expected) {
-    WinHandle snapshot(CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0));
-    if (!snapshot || snapshot.get() == INVALID_HANDLE_VALUE) {
-        return std::nullopt;
-    }
-
-    PROCESSENTRY32W entry{};
-    entry.dwSize = sizeof(entry);
-    for (BOOL found = Process32FirstW(snapshot.get(), &entry); found;
-         found = Process32NextW(snapshot.get(), &entry)) {
-        if (entry.th32ParentProcessID != launcherId || _wcsicmp(entry.szExeFile, L"larp.exe") != 0) {
-            continue;
-        }
-
-        WinHandle process(OpenProcess(processAccess, FALSE, entry.th32ProcessID));
-        if (!process || !hasExpectedImage(process.get(), expected)) {
-            continue;
-        }
-
-        const auto created = creationTime(process.get());
-        if (created >= launcherCreated && WaitForSingleObject(process.get(), 0) == WAIT_TIMEOUT) {
-            return Runner{std::move(process), entry.th32ProcessID, created};
-        }
-    }
-
-    return std::nullopt;
-}
-
-std::optional<Runner> waitForRunner(HANDLE launcher, DWORD launcherId,
-                                   std::uint64_t launcherCreated,
-                                   const std::filesystem::path& expected) {
-    const auto deadline = Clock::now() + runnerStartupTimeout;
-    while (Clock::now() < deadline && WaitForSingleObject(launcher, 0) == WAIT_TIMEOUT) {
-        if (auto runner = findRunner(launcherId, launcherCreated, expected)) {
-            return runner;
-        }
-        WaitForSingleObject(launcher, 150);
-    }
-    return std::nullopt;
 }
 
 GameplayMapping createGameplayMapping(DWORD pid, GameplayVersion version) {
@@ -299,42 +255,6 @@ int managePresence(const Runner& runner, const std::filesystem::path& directory,
     return 0;
 }
 
-int runLarp(wchar_t** argv, bool nativeIdentity, std::ostream& log) {
-    std::uint64_t launcherId = 0;
-    std::uint64_t expectedCreation = 0;
-    if (!parsePositiveInteger(argv[nativeIdentity ? 2 : 1], launcherId) ||
-        launcherId > std::numeric_limits<DWORD>::max() ||
-        (!nativeIdentity && (!parsePositiveInteger(argv[2], expectedCreation) || expectedCreation < unixEpochFileTime))) {
-        record(log, "Invalid launcher process identity.");
-        return 2;
-    }
-
-    std::error_code pathError;
-    const std::filesystem::path runnerPath(argv[3]);
-    const auto expected = std::filesystem::canonical(runnerPath, pathError);
-    if (pathError) {
-        record(log, "Configured Larp executable is unavailable.");
-        return 2;
-    }
-
-    const auto parentId = static_cast<DWORD>(launcherId);
-    WinHandle launcher(OpenProcess(processAccess, FALSE, parentId));
-    const auto launcherCreated = launcher ? creationTime(launcher.get()) : 0;
-    if (launcherCreated < unixEpochFileTime ||
-        (nativeIdentity ? launcherCreated > creationTime(GetCurrentProcess()) : launcherCreated != expectedCreation)) {
-        record(log, "The original Larp launcher process is unavailable.");
-        return 1;
-    }
-
-    auto runner = waitForRunner(launcher.get(), parentId, launcherCreated, expected);
-    if (!runner) {
-        record(log, "Matching Larp runner did not start before the launcher exited or the wait expired.");
-        return 1;
-    }
-
-    return managePresence(*runner, runnerPath.parent_path().parent_path(), log);
-}
-
 int runVodka(wchar_t** argv, std::ostream& log) {
     std::uint64_t id = 0;
     std::uint64_t created = 0;
@@ -372,16 +292,14 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     if (!argv) {
         return 2;
     }
-    const bool vodka = argc > 1 && std::wstring_view(argv.get()[1]) == L"--vodka";
-    if (argc != (vodka ? 5 : 4)) {
+    if (argc != 5 || std::wstring_view(argv.get()[1]) != L"--vodka") {
         return 2;
     }
 
     const auto directory = std::filesystem::path(argv.get()[0]).parent_path();
     std::ofstream log(directory / "LeonidaCord.log", std::ios::app);
     try {
-        const bool nativeLarp = std::wstring_view(argv.get()[1]) == L"--larp";
-        return vodka ? runVodka(argv.get(), log) : runLarp(argv.get(), nativeLarp, log);
+        return runVodka(argv.get(), log);
     } catch (const std::exception& error) {
         record(log, std::format("Presence stopped: {}", error.what()));
         return 1;

@@ -1,49 +1,29 @@
-# Installer and uninstall
+# Installer and manual installation
 
-Setup installs LeonidaCord for the current Windows user. Select **Larp**, **Vodka**, or both, then choose the installation folder for each selected launcher. For Larp, select the folder containing `series-x.cmd` and `series-s.cmd`. For Vodka, select the folder containing `vodka.exe` and `vodka-launcher.exe`.
+Run the single complete `LeonidaCord-Setup.exe`, select the folder containing `vodka.exe` and `vodka-launcher.exe`, then finish setup. Close Vodka and GTA VI before installing, repairing, moving, or uninstalling.
 
-## Managed files
+Setup installs the companion in `%LOCALAPPDATA%\Programs\LeonidaCord`, the Vodka mod in `<Vodka>\mods`, the VISE add-on in `<Vodka>\plugins`, and the doctor in `<Vodka>\bin`. It creates or updates `<Vodka>\leonidacord.ini` while preserving existing user choices. VISE itself must be installed separately.
 
-| Location | Purpose |
+## Manual installation
+
+Copy the runtime files from the complete build to these locations:
+
+| File | Location |
 | --- | --- |
-| `%LOCALAPPDATA%\Programs\LeonidaCord\LeonidaCord.exe` | Background companion |
-| `%LOCALAPPDATA%\Programs\LeonidaCord\manage-hook.ps1` | Integration tool used by the uninstaller |
-| `%LOCALAPPDATA%\Programs\LeonidaCord\larp-install.json` | Records the selected LarpCity folder and which integration files setup manages |
-| `%LOCALAPPDATA%\Programs\LeonidaCord\vodka-install.json` | Records the selected Vodka folder and its managed mod files |
-| `%LOCALAPPDATA%\Programs\LeonidaCord\LeonidaCord.log` | Companion log, created during a launch |
-| `%LOCALAPPDATA%\Programs\LeonidaCord\leonidacord.example.ini` | Full [configuration example](../installer/leonidacord.example.ini) with defaults and instructions |
-| `%LOCALAPPDATA%\Programs\LeonidaCord\repair\` | Local copies of the files the doctor can restore |
-| `<LarpCity>\user.ps1` | The setup-managed LeonidaCord block and any personal launcher settings |
-| `<LarpCity>\leonidacord.ini` | Artwork and gameplay text settings |
-| `<LarpCity>\bin\leonidacord-doctor.exe` | Console diagnostics, repair, Discord test, and support reports |
-| `<LarpCity>\bin\plugins\LeonidaCordVise.asi` | Optional add-on installed by bundled setup, even on stock LarpCity |
-| `<Vodka>\mods\LeonidaCordVodka.dll` | Native mod that starts the companion when you press Play |
-| `<Vodka>\mods\LeonidaCordVodka.ini` | Setup-managed location of the companion |
-| `<Vodka>\plugins\LeonidaCordVise.asi` | LeonidaCord's gameplay add-on, installed by bundled setup; the VISE runtime is installed separately |
-| `<Vodka>\leonidacord.ini` | Artwork and gameplay text settings |
+| `LeonidaCord.exe`, `LeonidaCordPresence.exe` | `%LOCALAPPDATA%\Programs\LeonidaCord\` |
+| `LeonidaCordVodka.dll` | `<Vodka>\mods\` |
+| `LeonidaCordVise.asi` | `<Vodka>\plugins\` |
+| `leonidacord-doctor.exe` | `<Vodka>\bin\` |
 
-Setup uses LarpCity's `user.ps1` hook. The stock launchers, LarpCity's `options.ini`, game archives, saves, and shader cache are outside the installer's managed files.
+Create `<Vodka>\mods\LeonidaCordVodka.ini`:
 
-## Repair, update, or move
+```ini
+[LeonidaCord]
+Companion=C:\Users\YourName\AppData\Local\Programs\LeonidaCord\LeonidaCord.exe
+```
 
-Close GTA VI and run **Repair** in the [doctor](troubleshooting.md#leonidacord-doctor) to restore LeonidaCord in the same folder. Use setup to update LeonidaCord or move it to another LarpCity folder. Setup removes the managed hook, doctor, and add-on from the previous folder. Each folder keeps its own INI, so copy your settings from the previous one if you want to carry them over.
+Replace `YourName` with your Windows account folder; enter the full path because environment variables are not expanded. Copy `leonidacord.example.ini` to `<Vodka>\leonidacord.ini`; install VISE separately to the same Vodka folder. The `.lib` and `.exp` outputs are for development and are not needed at runtime.
 
-The bundled setup creates `bin\plugins` when needed. It tracks the add-on by SHA-256 and preserves an existing same-named plugin whose contents match neither the prior managed copy nor the new payload. A basic setup run in the same folder can retain an add-on from a previous bundled installation.
+## Repair and uninstall
 
-Run setup again to repair, update, or move the Vodka integration. The mod appears in Vodka's **Mods** page, where you can enable or disable it. Setup preserves that choice. Clear a launcher checkbox when rerunning Setup to remove its integration.
-
-## Uninstall
-
-1. Close GTA VI and LeonidaCord Doctor.
-2. In Windows **Installed apps**, choose **LeonidaCord** and select **Uninstall**.
-3. If you also want to remove your LeonidaCord settings, delete `leonidacord.ini` from each launcher folder.
-
-Uninstall removes the managed block in `user.ps1` and keeps your own script content. It can remove `user.ps1` if setup created it and the managed block is all it contains. It removes the doctor and add-on if their contents still match setup's record, and removes `bin\plugins` if setup created it and it is empty.
-
-For Vodka, uninstall removes the startup DLL, its companion-path INI, and the optional gameplay add-on when they match setup's record. It removes `mods` and `plugins` if setup created them and they are empty.
-
-## How setup handles file changes
-
-[`LeonidaCord.iss`](../installer/LeonidaCord.iss) runs the PowerShell integration tool to check planned edits, apply them, and uninstall. The doctor uses the same [integration tool](../installer/manage-hook.ps1) to inspect the launchers and repair the selected folder. It parses PowerShell tokens to find markers in `user.ps1` and refuses to modify signed scripts or malformed startup blocks.
-
-The integration tool stages edits beside their destination files and rechecks the originals before replacing them. If a later edit fails, it attempts to restore earlier edits. If it cannot restore a file, setup reports the backup path. See [Troubleshooting](troubleshooting.md#where-to-find-logs) for the setup log.
+The doctor can repair the files managed by setup. Setup can also update or move the integration to another Vodka folder. Uninstall removes only managed files that still match the installed copy, and leaves modified files in place. The configuration file is preserved.

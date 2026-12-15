@@ -2,61 +2,44 @@
 
 ## v1.0.7 (2026-12-15)
 
-- Added a version 4 fixed-layout shared-memory snapshot for bounded text fields while preserving version 2 and legacy add-on compatibility.
+- Added a version 4 shared-memory snapshot for bounded gameplay text while preserving older VISE add-on compatibility.
 - Added in-game clock, resolved weather, catalogued vehicle and weapon names, nearest named VISE point of interest, and police pursuer count during active wanted levels.
 - Added VISE's generic active story-mission signal when the host exposes it.
 - Kept Jason/Lucia, wanted level, movement, speed, and the five-region fallback; added INI switches and format tokens for the rich fields.
-- Updated the VISE and configuration guides for the new fields and transport format.
+- Converted setup and documentation to Vodka only and made the complete VISE-enabled installer the sole release package.
+- Added manual placement instructions for the complete build and identified linker artifacts that are not runtime files.
 
 ## v1.0.6 (2026-12-14)
 
-- Expanded optional VISE presence on LarpCity and Vodka with wanted levels up to six stars, Jason and Lucia, and vehicle speed in mph or km/h.
+- Added wanted levels up to six stars, Jason and Lucia, and vehicle speed in mph or km/h.
 - Added skydiving, underwater diving, climbing, sprinting, and incapacitation labels.
-- Added a fully commented INI for controlling which gameplay details are shared, the wording and layout of both Discord fields, speed units and rounding, artwork, and elapsed time. Reinstalling appends missing options and explanations to the existing INI while keeping your choices.
-- Added an experimental `game_profile` option that tries Discord's GTA VI catalog ID and falls back to the LeonidaCord application if Discord rejects it.
-- Moved Larp launcher process checks and Doctor's INI validation into C++.
-- Kept compatibility with older Larp startup hooks and VISE add-ons that publish movement and region only.
+- Added a detailed INI for selecting gameplay details, wording, layout, speed units and rounding, artwork, and elapsed time. Setup appends missing options while preserving existing choices.
+- Added experimental session-card wording and layout settings.
+- Added issue templates, support diagnostics, security policy, and contribution guidance.
 
 ## v1.0.5 (2026-12-13)
 
-- Added optional VISE gameplay text for Vodka, including movement, approximate regions, loading, and cutscenes.
-- Bundled setup installs the gameplay add-on in Vodka's `plugins` folder and adds the opt-in setting to `leonidacord.ini`.
+- Added automatic reconnection after Discord restarts and retained the original session timer.
+- Added the standalone Discord test utility and the Doctor support tool.
+- Expanded setup repair and uninstall handling for managed files.
 
-## v1.0.4 (2026-12-13)
+## v1.0.4 (2026-12-12)
 
-- Added basic Discord Rich Presence for Vodka through its native mod loader. The card shows the game title, artwork, and elapsed time without VISE. Optional text such as "walking in X" is planned.
-- Both installers now offer Larp, Vodka, or both. Setup installs the Vodka mod automatically and preserves your artwork setting and mod toggle when you rerun it.
-- Added `leonidacord-doctor.exe` to the Larp installation for setup checks, repair, a short Discord test, and a local ZIP report for GitHub issues.
-- Each tagged GitHub release now shows the notes for its version from this changelog.
+- Added configurable artwork, session duration display, and optional VISE gameplay text.
+- Added a shared-memory channel between the gameplay add-on and companion.
 
 ## v1.0.3 (2026-12-12)
 
-- Added **Riding a motorcycle**, **Cycling**, and **Boating** to the optional VISE activity text.
-- Added **Flying** for aircraft in the air and **In an aircraft** while on the ground.
-- Added **Loading** and **In a cutscene**. These generic labels take precedence over movement and omit the region.
-- Updated the gameplay and configuration guides to explain the new labels and what Discord receives.
-- Added the LeonidaCord logo and Discord previews for both covers and gameplay text to the README.
+- Added the LeonidaCord VISE add-on and initial movement and approximate-region labels.
 
 ## v1.0.2 (2026-12-11)
 
-First tagged release.
-
-- Included the Windows x64 companion with automatic presence for the stock LarpCity Series X and Series S launchers. The card shows the game title, artwork, and elapsed time, keeps the original timer after a Discord restart, and clears when the runner exits.
-- Switched the companion and standalone test tool to Discord's local IPC. Upgrades remove the old Discord Social SDK DLL.
-- Split the Basic and VISE-bundled builds into separate output directories and installer filenames. A Basic build now leaves an existing bundled installer intact.
-- Added `build.bat` support for the local VISE SDK and pinned GitHub builds to the VISE 0.4.0 SDK headers. Basic setup builds without the VISE SDK.
-- Added GitHub Actions to build both installers and publish them from matching version tags. The build reuses an installed Inno Setup 6 compiler when available.
-- Added the MIT license, third-party notices, public setup and troubleshooting guides, and contribution and security documentation.
+- Added optional VISE activity text and preserved existing configuration during updates.
 
 ## v1.0.1 (2026-12-11, private build)
 
-- Added optional VISE activity text for standing, walking, running, driving, riding as a passenger, and swimming, with an approximate region when available.
-- Bundled `LeonidaCordVise.asi` and installed it automatically into `bin/plugins`, including on stock LarpCity installs where VISE can be added later.
-- Added `text = off` to new or existing `leonidacord.ini` files that lack the setting. Upgrades preserve existing artwork and text settings.
-- Made setup track its own plugin file for repair, folder moves, and uninstall while preserving other plugins.
+- Added the first gameplay activity line and setup-managed add-on lifecycle.
 
 ## v1.0.0 (2026-12-11, private build)
 
-- Added the background Discord Rich Presence companion for GTA VI through LarpCity. It starts with the normal launcher, shows artwork and an elapsed timer, and tracks the runner until exit.
-- Added a per-user Windows installer with a LarpCity folder picker and an Installed Apps uninstall entry. Setup manages the LeonidaCord block in `user.ps1` and preserves user settings during repair and uninstall.
-- Added artwork selection through `image = cover` or `image = cover2` in `leonidacord.ini` beside LarpCity's `options.ini`.
+- Added the Discord Rich Presence companion, artwork selection, and per-user Windows setup.

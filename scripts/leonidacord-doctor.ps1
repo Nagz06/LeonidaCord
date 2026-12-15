@@ -1,12 +1,12 @@
 param(
-    [string]$LarpDirectory = $env:LEONIDACORD_DOCTOR_LARP,
+    [string]$VodkaDirectory = $env:LEONIDACORD_DOCTOR_VODKA,
     [string]$AppDirectory
 )
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
-Remove-Item Env:LEONIDACORD_DOCTOR_SCRIPT, Env:LEONIDACORD_DOCTOR_LARP -ErrorAction SilentlyContinue
+Remove-Item Env:LEONIDACORD_DOCTOR_SCRIPT, Env:LEONIDACORD_DOCTOR_VODKA -ErrorAction SilentlyContinue
 
 $uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{703ECB6E-E526-4AE2-A86F-69609C146E65}_is1'
 $install = Get-Item -LiteralPath $uninstallKey -ErrorAction SilentlyContinue
@@ -18,7 +18,7 @@ if ($null -ne $install) {
     if ($displayVersion -match '^\d{1,5}(\.\d{1,5}){1,3}$') { $version = $displayVersion }
 }
 if (-not $AppDirectory) { $AppDirectory = Join-Path $env:LOCALAPPDATA 'Programs\LeonidaCord' }
-$integrationTool = Join-Path $AppDirectory 'manage-hook.ps1'
+$integrationTool = Join-Path $AppDirectory 'manage-vodka.ps1'
 $testTool = Join-Path $AppDirectory 'LeonidaCordPresence.exe'
 $issueUrl = 'https://github.com/Nagz06/LeonidaCord/issues/new/choose'
 $discordTest = 'Not run.'
@@ -28,7 +28,7 @@ function Check([string]$Status, [string]$Name, [string]$Detail) {
 }
 
 function Get-Settings {
-    $doctor = Join-Path $LarpDirectory 'bin\leonidacord-doctor.exe'
+    $doctor = Join-Path $VodkaDirectory 'bin\leonidacord-doctor.exe'
     try {
         $settings = @(& $doctor --settings)
         if ($LASTEXITCODE -ne 0 -or $settings.Count -lt 2) { throw 'Settings unavailable.' }
@@ -59,8 +59,8 @@ function Get-RecentEvents {
         if ($line -notmatch '^([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z) (.*)$') { continue }
         $time = $Matches[1]
         $event = switch -Regex ($Matches[2]) {
-            '^Attached to runner PID ' { 'Attached to Larp.' }
-            '^Matching Larp runner did not start|^Invalid launcher process identity|^The original Larp launcher process is unavailable|^Configured Larp executable is unavailable' { 'Could not attach to Larp.' }
+            '^Attached to runner PID ' { 'Attached to Vodka.' }
+            '^Invalid Vodka runner process identity|^The original Vodka runner process is unavailable|^Configured Vodka executable is unavailable' { 'Could not attach to Vodka.' }
             '^Discord acknowledged Rich Presence\.$' { 'Discord acknowledged Rich Presence.' }
             '^Discord RPC unavailable\.' { 'Discord RPC unavailable.' }
             '^Runner session ended\.' { 'Runner session ended.' }
@@ -81,18 +81,18 @@ function Get-FileDigest([string]$Path) {
 function Get-Checks($Settings, $Events) {
     try {
         if (-not [IO.File]::Exists($integrationTool)) { throw 'Missing integration tool.' }
-        & $integrationTool Inspect $AppDirectory $LarpDirectory
+        & $integrationTool Inspect $AppDirectory $VodkaDirectory
     } catch {
         Check FAIL 'Setup files' 'The installed integration tool could not run. Run LeonidaCord Setup again.'
     }
 
-    $statePath = Join-Path $AppDirectory 'larp-install.json'
+    $statePath = Join-Path $AppDirectory 'vodka-install.json'
     try {
         $state = [IO.File]::ReadAllText($statePath) | ConvertFrom-Json
-        if ($state.Folder -ieq $LarpDirectory) {
-            Check PASS 'Installed folder' 'Setup points to this Larp folder.'
+        if ($state.Folder -ieq $VodkaDirectory) {
+            Check PASS 'Installed folder' 'Setup points to this Vodka folder.'
         } else {
-            Check FAIL 'Installed folder' 'Setup points to another Larp folder. Run setup to switch folders.'
+            Check FAIL 'Installed folder' 'Setup points to another Vodka folder. Run setup to switch folders.'
         }
     } catch {
         Check WARN 'Installed folder' 'Setup has no readable folder record. Try Repair, or run setup again if it fails.'
@@ -119,11 +119,11 @@ function Get-Checks($Settings, $Events) {
         Check PASS 'Settings' ("image = {0}, text = {1}" -f $Settings.Image, $Settings.Text)
     }
 
-    $plugin = [IO.File]::Exists((Join-Path $LarpDirectory 'bin\plugins\LeonidaCordVise.asi'))
-    $core = [IO.File]::Exists((Join-Path $LarpDirectory 'bin\vise_core.dll')) -and
-        [IO.File]::Exists((Join-Path $LarpDirectory 'bin\xinput1_4.dll'))
+    $plugin = [IO.File]::Exists((Join-Path $VodkaDirectory 'plugins\LeonidaCordVise.asi'))
+    $core = [IO.File]::Exists((Join-Path $VodkaDirectory 'vise_core.dll')) -and
+        [IO.File]::Exists((Join-Path $VodkaDirectory 'xinput1_4.dll'))
     if ($Settings.Text -ceq 'on' -and (-not $core -or -not $plugin)) {
-        if (-not $core) { Check WARN 'VISE' 'Gameplay text is on. Install VISE in this Larp folder.' }
+        if (-not $core) { Check WARN 'VISE' 'Gameplay text is on. Install VISE in this Vodka folder.' }
         if (-not $plugin) { Check WARN 'Gameplay add-on' 'LeonidaCordVise.asi is missing. Try Repair or use bundled setup.' }
     } elseif ($Settings.Text -ceq 'on') {
         Check PASS 'VISE files' 'The VISE core, proxy and gameplay add-on are present. Verify gameplay text in a game session.'
@@ -142,8 +142,8 @@ function Get-Checks($Settings, $Events) {
     $lastActivity = ''
     foreach ($item in $Events) {
         switch ($item.Event) {
-            'Attached to Larp.' { $lastActivity = '' }
-            'Could not attach to Larp.' { $lastActivity = $item.Event }
+            'Attached to Vodka.' { $lastActivity = '' }
+            'Could not attach to Vodka.' { $lastActivity = $item.Event }
             'Discord acknowledged Rich Presence.' { $lastActivity = $item.Event }
             'Discord RPC unavailable.' { $lastActivity = $item.Event }
         }
@@ -151,8 +151,8 @@ function Get-Checks($Settings, $Events) {
     switch ($lastActivity) {
         'Discord acknowledged Rich Presence.' { Check PASS 'Recent session' $lastActivity }
         'Discord RPC unavailable.' { Check WARN 'Recent session' 'Discord RPC was unavailable. Run the Discord test.' }
-        'Could not attach to Larp.' { Check WARN 'Recent session' 'The companion could not attach. Launch Larp using series-x.cmd or series-s.cmd.' }
-        default { Check INFO 'Recent session' 'No recent Discord result. Start Larp normally to record one.' }
+        'Could not attach to Vodka.' { Check WARN 'Recent session' 'The companion could not attach. Enable LeonidaCord in Vodka Mods and launch the game.' }
+        default { Check INFO 'Recent session' 'No recent Discord result. Start GTA VI with Vodka to record one.' }
     }
 }
 
@@ -164,9 +164,9 @@ function Invoke-DiscordTest {
     $created = $false
     $guard = [Threading.Mutex]::new($false, 'Local\LeonidaCord-1580938487501168728', [ref]$created)
     try {
-        if (-not $created -or (Get-Process -Name 'larp' -ErrorAction SilentlyContinue)) {
-            Write-Host 'Close the game and wait for LeonidaCord to exit before testing Discord.'
-            return 'Skipped while Larp or the companion was active.'
+        if (-not $created -or (Get-Process -Name 'vodka', 'vodka-launcher', 'game_scarlett_master' -ErrorAction SilentlyContinue)) {
+            Write-Host 'Close Vodka and GTA VI before testing Discord.'
+            return 'Skipped while Vodka or GTA VI was active.'
         }
         $settings = Get-Settings
         $image = if ($settings.Image -ceq 'cover2') { 'cover2' } else { 'cover' }
@@ -227,7 +227,7 @@ function Show-Checks {
 }
 
 Write-Host 'LeonidaCord Doctor'
-Write-Host "Larp folder: $LarpDirectory`n"
+Write-Host "Vodka folder: $VodkaDirectory`n"
 try { Show-Checks } catch { Write-Host $_.Exception.Message }
 while ($true) {
     Write-Host "`n[1] Run checks   [2] Test Discord   [3] Repair   [4] Create report ZIP   [Q] Quit"
@@ -240,7 +240,7 @@ while ($true) {
             '2' { $discordTest = Invoke-DiscordTest }
             '3' {
                 if (-not [IO.File]::Exists($integrationTool)) { throw 'Run LeonidaCord Setup to restore the missing repair tool.' }
-                & $integrationTool Repair $AppDirectory $LarpDirectory
+                & $integrationTool Repair $AppDirectory $VodkaDirectory
                 if ($LASTEXITCODE -ne 0) { throw 'Repair stopped. Review the error above and try again.' }
                 Write-Host "Repair finished. Running checks again.`n"
                 Show-Checks
